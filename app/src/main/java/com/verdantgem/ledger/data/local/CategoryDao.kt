@@ -18,6 +18,9 @@ interface CategoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCategory(category: Category)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCategories(categories: List<Category>)
+
     @Query("SELECT * FROM categories WHERE deleted = 0 AND name = :name LIMIT 1")
     suspend fun getCategoryByName(name: String): Category?
 

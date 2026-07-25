@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
+import androidx.room.withTransaction
 import com.verdantgem.ledger.data.local.BrandMappingDao
 import com.verdantgem.ledger.data.local.BudgetDao
 import com.verdantgem.ledger.data.local.CategoryDao
+import com.verdantgem.ledger.data.local.LedgerDatabase
 import com.verdantgem.ledger.data.local.RecordDao
 import com.verdantgem.ledger.data.local.SyncChangeLog
 import com.verdantgem.ledger.data.local.SyncChangeLogDao
@@ -27,6 +29,7 @@ import javax.inject.Singleton
 
 @Singleton
 class LedgerRepository @Inject constructor(
+    private val database: LedgerDatabase,
     private val recordDao: RecordDao,
     private val categoryDao: CategoryDao,
     private val budgetDao: BudgetDao,
@@ -444,6 +447,30 @@ class LedgerRepository @Inject constructor(
     suspend fun getAllCategoriesForSync(): List<Category> = categoryDao.getAllCategoriesForSync()
     suspend fun getBudgetForSync(): Budget? = budgetDao.getBudgetForSync()
     suspend fun getDeletedRecords(): List<Record> = recordDao.getDeletedRecords()
+
+    /**
+     * 将一次拉取中解析出的所有变更在同一个 Room 事务内批量落库。
+     * 远程合并不会写入本地变更日志，避免把拉取结果再次推送回远端。
+     */
+    suspend fun applySyncChanges(
+        records: List<Record>,
+        categories: List<Category>,
+        budget: Budget?
+    ) {
+        if (records.isEmpty() && categories.isEmpty() && budget == null) return
+
+        database.withTransaction {
+            if (records.isNotEmpty()) {
+                recordDao.insertRecords(records)
+            }
+            if (categories.isNotEmpty()) {
+                categoryDao.upsertCategories(categories)
+            }
+            if (budget != null) {
+                budgetDao.upsertBudget(budget)
+            }
+        }
+    }
 
     suspend fun insertRecordForSync(record: Record) {
         val effectiveSyncUuid = record.syncUuid.ifBlank { java.util.UUID.randomUUID().toString() }

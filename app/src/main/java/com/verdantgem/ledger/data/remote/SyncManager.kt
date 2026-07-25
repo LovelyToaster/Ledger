@@ -5,6 +5,9 @@ import android.net.Uri
 import com.verdantgem.ledger.data.DataChangeNotifier
 import com.verdantgem.ledger.data.local.SyncChangeLog
 import com.verdantgem.ledger.data.local.SyncChangeLogDao
+import com.verdantgem.ledger.data.model.Budget
+import com.verdantgem.ledger.data.model.Category
+import com.verdantgem.ledger.data.model.Record
 import com.verdantgem.ledger.data.repository.LedgerRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -445,15 +448,20 @@ class SyncManager @Inject constructor(
         cryptoPassword: String?, username: String, dispatcher: CoroutineContext
     ): SyncResult = withContext(dispatcher) {
         val baseDir = ensureSubPath(url, username)
-        var anyApplied = false
         val myDeviceId = getDeviceId()
+        val pendingRecords = mutableListOf<SyncRecord>()
+        val pendingCategories = mutableListOf<SyncCategory>()
+        val pendingBudgets = mutableListOf<SyncBudget>()
+        val appliedBatches = mutableMapOf<String, Int>()
+        val resetDevices = mutableSetOf<String>()
 
-        // 1. 先发现远程设备（供快照合并后更新 known_batch 使用）
+        // 1. 先发现远程设备，后续只下载缺失批次，不在下载过程中写库
         val remoteDevices = discoverRemoteDevices(baseDir, user, pass)
 
-        // 2. 检查是否有新快照
+        // 2. 检查是否有新快照。快照与批次统一收集，最后一次性合并
         val snapshotSeq = discoverSnapshotSeq(baseDir, user, pass)
         val lastSnapshotSeq = prefs.getInt("last_snapshot_seq", 0)
+        var snapshotApplied = false
         if (snapshotSeq > lastSnapshotSeq) {
             val snapshotUrl = baseDir + SNAPSHOT_PREFIX + snapshotSeq + SNAPSHOT_SUFFIX
             val tempFile = File(context.cacheDir, "sync_snapshot_pull_temp")
@@ -474,15 +482,10 @@ class SyncManager @Inject constructor(
                         } else null
                     } else syncFileWrapper.data
                     if (snapshot != null) {
-                        mergeSnapshot(snapshot)
-                        // 快照已覆盖全量历史数据，将所有已知设备的 known_batch 归零
-                        val edit = prefs.edit()
-                        edit.putInt("last_snapshot_seq", snapshotSeq)
-                        for ((deviceId, _) in remoteDevices) {
-                            if (deviceId != myDeviceId) edit.putInt("known_batch_$deviceId", 0)
-                        }
-                        edit.apply()
-                        anyApplied = true
+                        pendingRecords.addAll(snapshot.records)
+                        pendingCategories.addAll(snapshot.categories)
+                        pendingBudgets.addAll(snapshot.budgets)
+                        snapshotApplied = true
                     }
                 }
             } catch (_: Exception) {
@@ -492,41 +495,21 @@ class SyncManager @Inject constructor(
             }
         }
 
-        // 3. 一次性加载全量数据用于合并（含快照合并后的新数据）
-        val allRecords = repository.getAllRecordsForSync()
-        val recordsByUuid = allRecords.associateBy { it.syncUuid }
-        val recordsById = allRecords.associateBy { it.id }
-        val allCategories = repository.getAllCategoriesForSync()
-        val categoriesByUuid = allCategories.associateBy { it.syncUuid }
-        val categoriesById = allCategories.associateBy { it.id }
-        val categoriesByKey = mutableMapOf<Triple<String, String?, Boolean>, com.verdantgem.ledger.data.model.Category>()
-        for (cat in allCategories) {
-            val key = Triple(cat.name, cat.parentName, cat.isIncome)
-            val existing = categoriesByKey[key]
-            if (existing == null || (existing.deleted && !cat.deleted)) {
-                categoriesByKey[key] = cat
-            }
-        }
-        val localBudget = repository.getBudgetForSync()
-
-        // 4. 拉取各设备的新批次
+        // 3. 拉取各设备的新批次。每个批次只负责下载和解码，禁止在这里写数据库
         for ((deviceId, maxBatch) in remoteDevices) {
             if (deviceId == myDeviceId) continue
 
-            var knownBatch = prefs.getInt("known_batch_$deviceId", 0)
+            val storedKnownBatch = prefs.getInt("known_batch_$deviceId", 0)
+            var knownBatch = if (snapshotApplied) 0 else storedKnownBatch
 
             // 仅在 PROPFIND 确实看到批次文件时才触发重置检测（maxBatch=0 可能是网络失败）
-            if (maxBatch > 0 && maxBatch < knownBatch) {
+            if (!snapshotApplied && maxBatch > 0 && maxBatch < knownBatch) {
                 knownBatch = 0
-                prefs.edit()
-                    .putInt("known_batch_$deviceId", 0)
-                    .putInt("last_snapshot_seq", 0)
-                    .apply()
+                resetDevices.add(deviceId)
             }
 
             if (maxBatch <= knownBatch) continue
 
-            val changesDir = deviceChangesUrl(baseDir, deviceId)
             val batchJson = Json { ignoreUnknownKeys = true }
             var appliedMaxBatch = knownBatch
 
@@ -548,12 +531,10 @@ class SyncManager @Inject constructor(
                         batchFile.data ?: break
                     }
                     val batch = batchJson.decodeFromString<SyncChangeBatch>(batchJsonStr)
-                    mergeChangeBatch(
-                        batch, recordsByUuid, recordsById,
-                        categoriesByUuid, categoriesById, categoriesByKey, localBudget
-                    )
+                    pendingRecords.addAll(batch.records)
+                    pendingCategories.addAll(batch.categories)
+                    pendingBudgets.addAll(batch.budgets)
                     appliedMaxBatch = batchNum
-                    anyApplied = true
                 } catch (e: Exception) {
                     break
                 } finally {
@@ -562,55 +543,111 @@ class SyncManager @Inject constructor(
             }
 
             if (appliedMaxBatch > knownBatch) {
-                prefs.edit().putInt("known_batch_$deviceId", appliedMaxBatch).apply()
+                appliedBatches[deviceId] = appliedMaxBatch
             }
         }
 
-        if (anyApplied) {
-            prefs.edit().putLong("last_sync_time", System.currentTimeMillis()).apply()
+        // 4. 全部远程内容收集完成后，只做一次内存 LWW 合并和一次 Room 事务写入
+        val hasRemoteState = snapshotApplied || appliedBatches.isNotEmpty()
+        if (hasRemoteState || resetDevices.isNotEmpty()) {
+            if (hasRemoteState) {
+                mergePendingChanges(pendingRecords, pendingCategories, pendingBudgets)
+            }
+
+            val edit = prefs.edit()
+            if (snapshotApplied) {
+                // 快照覆盖全量历史，快照成功落库后才重置所有设备的批次游标
+                edit.putInt("last_snapshot_seq", snapshotSeq)
+                for ((deviceId, _) in remoteDevices) {
+                    if (deviceId != myDeviceId) {
+                        edit.putInt("known_batch_$deviceId", appliedBatches[deviceId] ?: 0)
+                    }
+                }
+            } else {
+                for ((deviceId, batchNum) in appliedBatches) {
+                    edit.putInt("known_batch_$deviceId", batchNum)
+                }
+                for (deviceId in resetDevices) {
+                    if (deviceId !in appliedBatches) {
+                        edit.putInt("known_batch_$deviceId", 0)
+                    }
+                }
+                if (resetDevices.isNotEmpty()) {
+                    edit.putInt("last_snapshot_seq", 0)
+                }
+            }
+            if (hasRemoteState) {
+                edit.putLong("last_sync_time", System.currentTimeMillis())
+            }
+            edit.apply()
         }
         SyncResult.Success
     }
 
-    private suspend fun mergeChangeBatch(
-        batch: SyncChangeBatch,
-        recordsByUuid: Map<String, com.verdantgem.ledger.data.model.Record>,
-        recordsById: Map<Long, com.verdantgem.ledger.data.model.Record>,
-        categoriesByUuid: Map<String, com.verdantgem.ledger.data.model.Category>,
-        categoriesById: Map<Long, com.verdantgem.ledger.data.model.Category>,
-        categoriesByKey: Map<Triple<String, String?, Boolean>, com.verdantgem.ledger.data.model.Category>,
-        localBudget: com.verdantgem.ledger.data.model.Budget?
+    /**
+     * 在内存中完成一次拉取涉及的所有实体的 LWW 合并，随后交给 Repository 单事务批量写入。
+     * 这里的 effective map 会随着待写数据更新，确保同一实体跨多个批次时只保留最终版本。
+     */
+    private suspend fun mergePendingChanges(
+        remoteRecords: List<SyncRecord>,
+        remoteCategories: List<SyncCategory>,
+        remoteBudgets: List<SyncBudget>
     ) {
-        // 合并 records
-        for (remote in batch.records) {
-            var local: com.verdantgem.ledger.data.model.Record? = null
-            if (remote.syncUuid.isNotBlank()) {
-                local = recordsByUuid[remote.syncUuid]
-            }
+        val localRecords = repository.getAllRecordsForSync()
+        val recordsByUuid = localRecords
+            .filter { it.syncUuid.isNotBlank() }
+            .associateBy { it.syncUuid }
+            .toMutableMap()
+        val recordsById = localRecords.associateBy { it.id }.toMutableMap()
+        val recordsToWrite = linkedMapOf<String, Record>()
+
+        for (remote in remoteRecords) {
+            var local = if (remote.syncUuid.isNotBlank()) recordsByUuid[remote.syncUuid] else null
             if (local == null) {
                 val byId = recordsById[remote.id]
                 if (byId != null && (byId.syncUuid.isBlank() || byId.syncUuid == remote.syncUuid)) {
                     local = byId
                 }
             }
+
             if (local == null || remote.updatedAt > local.updatedAt || (local.deleted && !remote.deleted)) {
                 val record = remote.toRecord().copy(updatedAt = remote.updatedAt)
                 val syncUuid = when {
                     record.syncUuid.isNotBlank() -> record.syncUuid
                     local != null && local.syncUuid.isNotBlank() -> local.syncUuid
-                    else -> record.syncUuid
+                    else -> UUID.randomUUID().toString()
                 }
                 val finalId = local?.id ?: 0L
-                repository.insertRecordForSync(record.copy(id = finalId, syncUuid = syncUuid))
+                val merged = record.copy(id = finalId, syncUuid = syncUuid)
+
+                if (local != null && local.syncUuid.isNotBlank() && local.syncUuid != syncUuid) {
+                    recordsByUuid.remove(local.syncUuid)
+                    recordsToWrite.remove(local.syncUuid)
+                }
+                recordsByUuid[syncUuid] = merged
+                if (finalId > 0) recordsById[finalId] = merged
+                recordsToWrite[syncUuid] = merged
             }
         }
 
-        // 合并 categories
-        for (remote in batch.categories) {
-            var local: com.verdantgem.ledger.data.model.Category? = null
-            if (remote.syncUuid.isNotBlank()) {
-                local = categoriesByUuid[remote.syncUuid]
+        val localCategories = repository.getAllCategoriesForSync()
+        val categoriesByUuid = localCategories
+            .filter { it.syncUuid.isNotBlank() }
+            .associateBy { it.syncUuid }
+            .toMutableMap()
+        val categoriesById = localCategories.associateBy { it.id }.toMutableMap()
+        val categoriesByKey = mutableMapOf<Triple<String, String?, Boolean>, Category>()
+        for (category in localCategories) {
+            val key = Triple(category.name, category.parentName, category.isIncome)
+            val existing = categoriesByKey[key]
+            if (existing == null || (existing.deleted && !category.deleted)) {
+                categoriesByKey[key] = category
             }
+        }
+        val categoriesToWrite = linkedMapOf<String, Category>()
+
+        for (remote in remoteCategories) {
+            var local = if (remote.syncUuid.isNotBlank()) categoriesByUuid[remote.syncUuid] else null
             if (local == null) {
                 val byId = categoriesById[remote.id]
                 if (byId != null && (byId.syncUuid.isBlank() || byId.syncUuid == remote.syncUuid)) {
@@ -620,33 +657,55 @@ class SyncManager @Inject constructor(
             if (local == null) {
                 local = categoriesByKey[Triple(remote.name, remote.parentName, remote.isIncome)]
             }
+
             if (local == null || remote.updatedAt > local.updatedAt || (local.deleted && !remote.deleted)) {
-                val cat = remote.toCategory().copy(updatedAt = remote.updatedAt)
+                val category = remote.toCategory().copy(updatedAt = remote.updatedAt)
                 val syncUuid = when {
-                    cat.syncUuid.isNotBlank() -> cat.syncUuid
+                    category.syncUuid.isNotBlank() -> category.syncUuid
                     local != null && local.syncUuid.isNotBlank() -> local.syncUuid
-                    else -> cat.syncUuid
+                    else -> UUID.randomUUID().toString()
                 }
                 val finalId = local?.id ?: 0L
-                repository.upsertCategoryForSync(cat.copy(id = finalId, syncUuid = syncUuid))
-            }
-        }
+                val merged = category.copy(id = finalId, syncUuid = syncUuid)
+                val newKey = Triple(merged.name, merged.parentName, merged.isIncome)
 
-        // 合并 budgets
-        for (remote in batch.budgets) {
-            if (localBudget == null || remote.updatedAt > localBudget.updatedAt) {
-                val b = remote.toBudget().copy(updatedAt = remote.updatedAt)
-                val syncUuid = when {
-                    b.syncUuid.isNotBlank() -> b.syncUuid
-                    localBudget != null && localBudget.syncUuid.isNotBlank() -> localBudget.syncUuid
-                    else -> b.syncUuid
+                if (local != null) {
+                    val oldKey = Triple(local.name, local.parentName, local.isIncome)
+                    if (oldKey != newKey && categoriesByKey[oldKey]?.id == local.id) {
+                        categoriesByKey.remove(oldKey)
+                    }
+                    if (local.syncUuid.isNotBlank() && local.syncUuid != syncUuid) {
+                        categoriesByUuid.remove(local.syncUuid)
+                        categoriesToWrite.remove(local.syncUuid)
+                    }
                 }
-                repository.upsertBudgetForSync(b.copy(syncUuid = syncUuid))
+                categoriesByUuid[syncUuid] = merged
+                if (finalId > 0) categoriesById[finalId] = merged
+                categoriesByKey[newKey] = merged
+                categoriesToWrite[syncUuid] = merged
             }
         }
 
-        // 更新同步时间戳
-        prefs.edit().putLong("last_sync_time", System.currentTimeMillis()).apply()
+        var effectiveBudget = repository.getBudgetForSync()
+        var budgetToWrite: Budget? = null
+        for (remote in remoteBudgets) {
+            if (effectiveBudget == null || remote.updatedAt > effectiveBudget.updatedAt) {
+                val budget = remote.toBudget().copy(updatedAt = remote.updatedAt)
+                val syncUuid = when {
+                    budget.syncUuid.isNotBlank() -> budget.syncUuid
+                    effectiveBudget != null && effectiveBudget.syncUuid.isNotBlank() -> effectiveBudget.syncUuid
+                    else -> UUID.randomUUID().toString()
+                }
+                effectiveBudget = budget.copy(id = 1, syncUuid = syncUuid)
+                budgetToWrite = effectiveBudget
+            }
+        }
+
+        repository.applySyncChanges(
+            records = recordsToWrite.values.toList(),
+            categories = categoriesToWrite.values.toList(),
+            budget = budgetToWrite
+        )
     }
 
     private suspend fun compactCheck(
@@ -852,98 +911,6 @@ class SyncManager @Inject constructor(
             return false
         } finally {
             if (tempFile.exists()) tempFile.delete()
-        }
-    }
-
-    private suspend fun mergeSnapshot(snapshot: SyncSnapshot) {
-        val allRecords = repository.getAllRecordsForSync()
-        val localRecordsByUuid = allRecords.associateBy { it.syncUuid }
-        val localRecordsById = allRecords.associateBy { it.id }
-        val allCategories = repository.getAllCategoriesForSync()
-        val localCategoriesByUuid = allCategories.associateBy { it.syncUuid }
-        val localCategoriesById = allCategories.associateBy { it.id }
-        // 语义匹配 Map：按 (name, parentName, isIncome) 索引，优先保留 active 行
-        val localCategoriesByKey = mutableMapOf<Triple<String, String?, Boolean>, com.verdantgem.ledger.data.model.Category>()
-        for (cat in allCategories) {
-            val key = Triple(cat.name, cat.parentName, cat.isIncome)
-            val existing = localCategoriesByKey[key]
-            if (existing == null || (existing.deleted && !cat.deleted)) {
-                localCategoriesByKey[key] = cat
-            }
-        }
-        val localBudget = repository.getBudgetForSync()
-
-        for (remote in snapshot.records) {
-            // 优先 UUID 匹配；失败则回落 id 匹配（兼容旧格式 / 迁移后 UUID 不一致）
-            var local: com.verdantgem.ledger.data.model.Record? = null
-            if (remote.syncUuid.isNotBlank()) {
-                local = localRecordsByUuid[remote.syncUuid]
-            }
-            if (local == null) {
-                val byId = localRecordsById[remote.id]
-                if (byId != null && (byId.syncUuid.isBlank() || byId.syncUuid == remote.syncUuid)) {
-                    local = byId
-                }
-            }
-
-            if (local == null || remote.updatedAt > local.updatedAt || (local.deleted && !remote.deleted)) {
-                val record = remote.toRecord().copy(updatedAt = remote.updatedAt)
-                // UUID 收敛策略：远程有 UUID → 采纳；否则保留本地 UUID
-                val syncUuid = when {
-                    record.syncUuid.isNotBlank()        -> record.syncUuid
-                    local != null && local.syncUuid.isNotBlank() -> local.syncUuid
-                    else                                -> record.syncUuid
-                }
-                // 若按 id 找到本地记录，传入本地 id 更新而非新建
-                val finalId = local?.id ?: 0L
-                repository.insertRecordForSync(record.copy(id = finalId, syncUuid = syncUuid))
-            }
-        }
-
-        for (remote in snapshot.categories) {
-            var local: com.verdantgem.ledger.data.model.Category? = null
-            if (remote.syncUuid.isNotBlank()) {
-                local = localCategoriesByUuid[remote.syncUuid]
-            }
-            if (local == null) {
-                val byId = localCategoriesById[remote.id]
-                if (byId != null && (byId.syncUuid.isBlank() || byId.syncUuid == remote.syncUuid)) {
-                    local = byId
-                }
-            }
-            // 第三回退：按 (name, parentName, isIncome) 语义匹配，处理跨设备 ID 漂移
-            if (local == null) {
-                local = localCategoriesByKey[Triple(remote.name, remote.parentName, remote.isIncome)]
-            }
-
-            if (local == null || remote.updatedAt > local.updatedAt || (local.deleted && !remote.deleted)) {
-                val cat = remote.toCategory().copy(updatedAt = remote.updatedAt)
-                val syncUuid = when {
-                    cat.syncUuid.isNotBlank()            -> cat.syncUuid
-                    local != null && local.syncUuid.isNotBlank() -> local.syncUuid
-                    else                                 -> cat.syncUuid
-                }
-                // 若按 id 找到本地记录，传入本地 id 更新而非新建，同时收敛 UUID
-                val finalId = local?.id ?: 0L
-                repository.upsertCategoryForSync(cat.copy(id = finalId, syncUuid = syncUuid))
-            }
-        }
-
-        val remoteBudget = snapshot.budgets.firstOrNull()
-        if (remoteBudget != null) {
-            if (localBudget == null || remoteBudget.updatedAt > localBudget.updatedAt) {
-                val b = remoteBudget.toBudget().copy(updatedAt = remoteBudget.updatedAt)
-                val syncUuid = when {
-                    b.syncUuid.isNotBlank()              -> b.syncUuid
-                    localBudget != null && localBudget.syncUuid.isNotBlank() -> localBudget.syncUuid
-                    else -> b.syncUuid
-                }
-                repository.upsertBudgetForSync(b.copy(syncUuid = syncUuid))
-            }
-        }
-
-        if (snapshot.syncTimestamp > prefs.getLong("last_sync_time", 0)) {
-            prefs.edit().putLong("last_sync_time", snapshot.syncTimestamp).apply()
         }
     }
 
