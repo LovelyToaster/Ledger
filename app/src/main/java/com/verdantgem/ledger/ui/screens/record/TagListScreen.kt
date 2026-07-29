@@ -15,10 +15,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.verdantgem.ledger.ui.theme.ledgerColors
 
 /**
  * 统一标签项数据模型
@@ -161,9 +161,9 @@ fun TagListScreen(
                                                     .clip(CircleShape)
                                                     .background(
                                                         if (item.subtitle == "预置")
-                                                            Color(0xFF42A5F5)
+                                                            MaterialTheme.ledgerColors.newItem
                                                         else
-                                                            Color(0xFF66BB6A)
+                                                            MaterialTheme.ledgerColors.income
                                                     )
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))

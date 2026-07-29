@@ -1,9 +1,17 @@
 package com.verdantgem.ledger.ui.screens.dashboard
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -14,10 +22,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -39,6 +49,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.verdantgem.ledger.data.model.BrandMapping
 import com.verdantgem.ledger.data.model.Budget
 import com.verdantgem.ledger.data.model.Category
@@ -50,13 +61,14 @@ import com.verdantgem.ledger.ui.components.DateTimePickerDialog
 import com.verdantgem.ledger.ui.components.ExpandableCategoryGrid
 import com.verdantgem.ledger.ui.components.QuickCategoryPicker
 import com.verdantgem.ledger.ui.theme.dimens
+import com.verdantgem.ledger.ui.theme.ledgerColors
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.YearMonth
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
@@ -233,7 +245,15 @@ fun DashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(d.spacingSm),
                     contentPadding = PaddingValues(bottom = d.spacingMd)
                 ) {
-                    items(pagingItems.itemCount) { index ->
+                    items(
+                        count = pagingItems.itemCount,
+                        key = pagingItems.itemKey { item ->
+                            when (item) {
+                                is DashboardItem.Header -> "header_${item.label}"
+                                is DashboardItem.Record -> "record_${item.record.id}"
+                            }
+                        }
+                    ) { index ->
                         val item = pagingItems[index]
                         if (item != null) {
                             when (item) {
@@ -242,6 +262,7 @@ fun DashboardScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .animateItemPlacement()
                                             .padding(vertical = d.spacingSm, horizontal = d.spacingXs),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
@@ -257,13 +278,13 @@ fun DashboardScreen(
                                                 Text(
                                                     text = "收入 ${String.format("%.2f", agg.totalIncome)}",
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    color = Color(0xFF43A047)
+                                                    color = MaterialTheme.ledgerColors.income
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
                                                 Text(
                                                     text = "支出 ${String.format("%.2f", agg.totalExpense)}",
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    color = Color(0xFFE53935)
+                                                    color = MaterialTheme.ledgerColors.expense
                                                 )
                                             }
                                         }
@@ -273,6 +294,7 @@ fun DashboardScreen(
                                     RecordItem(
                                         record = item.record,
                                         categories = allCategories,
+                                        modifier = Modifier.animateItemPlacement(),
                                         isSelected = selectedIds.contains(item.record.id),
                                         isSelectionMode = isSelectionMode,
                                         onClick = {
@@ -304,15 +326,16 @@ fun DashboardScreen(
                     }
 
                     if (pagingItems.loadState.refresh is LoadState.Loading && pagingItems.itemCount == 0) {
+                        items(3) {
+                            RecordItemSkeleton()
+                        }
+                    }
+
+                    if (pagingItems.loadState.refresh is LoadState.NotLoading && pagingItems.itemCount == 0 &&
+                        pagingItems.loadState.append.endOfPaginationReached
+                    ) {
                         item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
-                            }
+                            EmptyRecordsPlaceholder()
                         }
                     }
                 }
@@ -620,6 +643,19 @@ private fun QuickRecordOverlay(
 ) {
     val d = MaterialTheme.dimens
     var showCategoryPicker by remember { mutableStateOf(false) }
+    // 入场动画：遮罩淡入 + 面板从底部滑入
+    var overlayVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { overlayVisible = true }
+    val scrimAlpha by animateFloatAsState(
+        targetValue = if (overlayVisible) 0.4f else 0f,
+        animationSpec = tween(200),
+        label = "scrimAlpha"
+    )
+    val sheetProgress by animateFloatAsState(
+        targetValue = if (overlayVisible) 0f else 1f,
+        animationSpec = tween(250, easing = FastOutSlowInEasing),
+        label = "sheetProgress"
+    )
     val parseResult = remember(text) { SmartParser.parse(text) }
     val parsedNote = parseResult?.note?.takeIf { it != "未命名支出" }
     val parsedAmount = parseResult?.amount
@@ -640,7 +676,7 @@ private fun QuickRecordOverlay(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(Color.Black.copy(alpha = 0.4f))
+                .background(Color.Black.copy(alpha = scrimAlpha))
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { onDismiss() })
                 }
@@ -656,6 +692,10 @@ private fun QuickRecordOverlay(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 16.dp)
                 .padding(bottom = bottomOffset)
+                .graphicsLayer {
+                    translationY = size.height * sheetProgress
+                    alpha = 1f - sheetProgress
+                }
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = {})
                 },
@@ -779,6 +819,11 @@ fun DashboardCard(
     val error = MaterialTheme.colorScheme.error
     val tertiary = MaterialTheme.colorScheme.tertiary
 
+    // 金额变化时数字平滑过渡
+    val animatedIncome by animateFloatAsState(income.toFloat(), tween(500), label = "cardIncome")
+    val animatedExpense by animateFloatAsState(expense.toFloat(), tween(500), label = "cardExpense")
+    val animatedSurplus by animateFloatAsState(surplus.toFloat(), tween(500), label = "cardSurplus")
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -801,7 +846,7 @@ fun DashboardCard(
                         Text("本月收入", color = onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = String.format("%.2f", income),
+                            text = String.format("%.2f", animatedIncome),
                             color = onSurface,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
@@ -811,7 +856,7 @@ fun DashboardCard(
                         Text("本月结余", color = onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = String.format("%.2f", surplus),
+                            text = String.format("%.2f", animatedSurplus),
                             color = if (surplus >= 0) primary else error,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
@@ -820,7 +865,7 @@ fun DashboardCard(
                 }
 
                 if (budget != null) {
-                    val percentage = if (budget.monthlyAmount > 0) (expense / budget.monthlyAmount).toFloat() else 0f
+                    val percentage = if (budget.monthlyAmount > 0) (animatedExpense / budget.monthlyAmount.toFloat()) else 0f
                     val progressColor = when {
                         percentage > 1f -> error
                         percentage > 0.8f -> tertiary
@@ -847,7 +892,7 @@ fun DashboardCard(
                             Text("支出", color = onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                             Spacer(Modifier.width(MaterialTheme.dimens.spacingSm))
                             Text(
-                                text = String.format("%.2f", expense),
+                                text = String.format("%.2f", animatedExpense),
                                 color = onSurface,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
@@ -938,13 +983,19 @@ fun DashboardCard(
 fun RecordItem(
     record: Record,
     categories: List<Category>,
+    modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     isSelectionMode: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    // 避免每次重组都遍历查找类别
+    val cat = remember(categories, record.categoryName) {
+        categories.find { it.name == record.categoryName }
+    }
+    val isIncome = cat?.isIncome == true
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
@@ -969,7 +1020,6 @@ fun RecordItem(
                         modifier = Modifier.padding(end = 12.dp)
                     )
                 }
-                val cat = categories.find { it.name == record.categoryName }
                 val displayName = if (cat?.parentName != null) "${cat.parentName}-${cat.name}" else record.categoryName
                 CategoryIcon(
                     icon = cat?.icon ?: "default_icon",
@@ -986,13 +1036,89 @@ fun RecordItem(
                     )
                 }
             }
-            val isIncome = categories.find { it.name == record.categoryName }?.isIncome == true
             Text(
                 text = "${if (isIncome) "+ " else "- "}\uFFE5${String.format("%.2f", record.amount)}",
                 fontWeight = FontWeight.Bold,
-                color = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                color = if (isIncome) MaterialTheme.ledgerColors.income else MaterialTheme.ledgerColors.expense
             )
         }
+    }
+}
+
+/** 首屏加载骨架占位，替代转圈 */
+@Composable
+private fun RecordItemSkeleton() {
+    val transition = rememberInfiniteTransition(label = "skeleton")
+    val pulseAlpha by transition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        label = "skeletonAlpha"
+    )
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(pulseAlpha),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Box(
+                    modifier = Modifier
+                        .size(width = 120.dp, height = 14.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(width = 72.dp, height = 10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                )
+            }
+        }
+    }
+}
+
+/** 无记录时的空状态引导 */
+@Composable
+private fun EmptyRecordsPlaceholder() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.ReceiptLong,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "还没有账单",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.outline
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "点击右下角 + 记第一笔账",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.outline
+        )
     }
 }
 

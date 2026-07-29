@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.IconPickerDialog
+import com.verdantgem.ledger.ui.components.SegmentedToggle
 import com.verdantgem.ledger.ui.theme.WindowWidth
 import com.verdantgem.ledger.ui.theme.dimens
 import com.verdantgem.ledger.ui.theme.windowSize
@@ -83,34 +84,18 @@ fun CategoryEditScreen(
                 }
                 Row(
                     modifier = Modifier
-                        .widthIn(min = 130.dp, max = 200.dp)
-                        .height(36.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .widthIn(min = 130.dp, max = 200.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(if (!currentTabIsIncome) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .clickable { currentTabIsIncome = false },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("支出", color = if (!currentTabIsIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(if (currentTabIsIncome) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .clickable { currentTabIsIncome = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("收入", color = if (currentTabIsIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                    }
+                    SegmentedToggle(
+                        leftLabel = "支出",
+                        rightLabel = "收入",
+                        isRightSelected = currentTabIsIncome,
+                        onSelect = { currentTabIsIncome = it },
+                        modifier = Modifier.weight(1f),
+                        height = 36.dp,
+                        fontSize = 14.sp
+                    )
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 IconButton(onClick = { showResetConfirm = true }) {

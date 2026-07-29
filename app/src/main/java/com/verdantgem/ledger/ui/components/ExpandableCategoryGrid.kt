@@ -1,5 +1,13 @@
 package com.verdantgem.ledger.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -111,39 +119,47 @@ fun ExpandableCategoryGrid(
                 }
 
                 val expandedInRow = row.firstOrNull { it.name == expandedParent }
-                if (expandedInRow != null) {
-                    val subs = currentCategories.filter { it.parentName == expandedInRow.name }
-                    if (subs.isNotEmpty()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
-                                    RoundedCornerShape(16.dp)
-                                )
-                                .padding(vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val subChunked = subs.chunked(gridColumns)
-                            subChunked.forEach { subRow ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    subRow.forEach { sub ->
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            CategoryItem(
-                                                label = sub.name,
-                                                isSelected = selectedCategoryName == sub.name,
-                                                onClick = { onCategoryClick(sub.name) },
-                                                icon = sub.icon
-                                            )
-                                        }
+                val subs = remember(expandedInRow, currentCategories) {
+                    if (expandedInRow != null) currentCategories.filter { it.parentName == expandedInRow.name }
+                    else emptyList()
+                }
+                // 记住最后一次非空子类别，收起动画期间内容不消失
+                var displaySubs by remember { mutableStateOf(subs) }
+                if (subs.isNotEmpty()) displaySubs = subs
+                AnimatedVisibility(
+                    visible = subs.isNotEmpty(),
+                    enter = expandVertically(tween(250, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(120))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .background(
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
+                                RoundedCornerShape(16.dp)
+                            )
+                            .padding(vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val subChunked = displaySubs.chunked(gridColumns)
+                        subChunked.forEach { subRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                subRow.forEach { sub ->
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        CategoryItem(
+                                            label = sub.name,
+                                            isSelected = selectedCategoryName == sub.name,
+                                            onClick = { onCategoryClick(sub.name) },
+                                            icon = sub.icon
+                                        )
                                     }
-                                    repeat(gridColumns - subRow.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
+                                }
+                                repeat(gridColumns - subRow.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -156,22 +172,42 @@ fun ExpandableCategoryGrid(
 
 @Composable
 private fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit, icon: String = "default_icon") {
+    val itemBackground by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
+        animationSpec = tween(150),
+        label = "catItemBg"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(150),
+        label = "catIconTint"
+    )
+    val iconContainer by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        animationSpec = tween(150),
+        label = "catIconContainer"
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() }
-            .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+            .background(itemBackground)
             .padding(8.dp)
     ) {
         CategoryIcon(
             icon = icon,
             name = label,
             size = 44.dp,
-            tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+            tint = iconTint,
+            containerColor = iconContainer
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(label, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+        Text(
+            label,
+            fontSize = 11.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        )
     }
 }

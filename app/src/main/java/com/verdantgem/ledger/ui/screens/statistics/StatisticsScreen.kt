@@ -38,7 +38,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.window.Dialog
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.ui.components.CategoryIcon
+import com.verdantgem.ledger.ui.components.SegmentedToggle
 import com.verdantgem.ledger.ui.theme.dimens
+import com.verdantgem.ledger.ui.theme.ledgerColors
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -326,7 +328,7 @@ fun StatisticsScreen(
                             text = "¥${String.format("%.2f", totalIncome)}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF43A047)
+                            color = MaterialTheme.ledgerColors.income
                         )
                     }
                     Column(
@@ -338,7 +340,7 @@ fun StatisticsScreen(
                             text = "¥${String.format("%.2f", totalExpense)}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFE53935)
+                            color = MaterialTheme.ledgerColors.expense
                         )
                     }
                     Column(
@@ -350,7 +352,7 @@ fun StatisticsScreen(
                             text = "¥${String.format("%.2f", totalSurplus)}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (totalSurplus >= 0) Color(0xFF43A047) else Color(0xFFE53935)
+                            color = if (totalSurplus >= 0) MaterialTheme.ledgerColors.income else MaterialTheme.ledgerColors.expense
                         )
                     }
                 }
@@ -426,75 +428,13 @@ fun StatisticsScreen(
                     Spacer(modifier = Modifier.weight(1f))
                 }
 
-                Row(
-                    modifier = Modifier
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .padding(2.dp)
-                            .defaultMinSize(minWidth = 48.dp)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (!isCategoryIncome) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .clickable { if (isCategoryIncome) viewModel.toggleCategoryType() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("支出", fontSize = 11.sp, color = if (!isCategoryIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .padding(2.dp)
-                            .defaultMinSize(minWidth = 48.dp)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isCategoryIncome) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .clickable { if (!isCategoryIncome) viewModel.toggleCategoryType() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("收入", fontSize = 11.sp, color = if (isCategoryIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                SegmentedToggle(
+                    leftLabel = "支出",
+                    rightLabel = "收入",
+                    isRightSelected = isCategoryIncome,
+                    onSelect = { income -> if (income != isCategoryIncome) viewModel.toggleCategoryType() }
+                )
             }
-
-@Composable
-fun CompactToggle(isIncome: Boolean, onToggle: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .height(28.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(2.dp)
-                .defaultMinSize(minWidth = 48.dp)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (!isIncome) MaterialTheme.colorScheme.primary else Color.Transparent)
-                .clickable { if (isIncome) onToggle() },
-            contentAlignment = Alignment.Center
-        ) {
-            Text("支出", fontSize = 11.sp, color = if (!isIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Box(
-            modifier = Modifier
-                .padding(2.dp)
-                .defaultMinSize(minWidth = 48.dp)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (isIncome) MaterialTheme.colorScheme.primary else Color.Transparent)
-                .clickable { if (!isIncome) onToggle() },
-            contentAlignment = Alignment.Center
-        ) {
-            Text("收入", fontSize = 11.sp, color = if (isIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
 
 @Composable
 fun CategoryRankingList(
@@ -505,9 +445,9 @@ fun CategoryRankingList(
     onCategoryClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val expenseColor = Color(0xFFE53935)
-    val incomeColor = Color(0xFF43A047)
-    val newColor = Color(0xFF1E88E5)
+    val expenseColor = MaterialTheme.ledgerColors.expense
+    val incomeColor = MaterialTheme.ledgerColors.income
+    val newColor = MaterialTheme.ledgerColors.newItem
     val amountColor = if (isIncome) incomeColor else expenseColor
     val amountPrefix = if (isIncome) "+" else "-"
 
@@ -643,7 +583,12 @@ fun CategoryRankingList(
                             )
                         }
                     }
-                    CompactToggle(isIncome = isCategoryIncome, onToggle = { viewModel.toggleCategoryType() })
+                    SegmentedToggle(
+                        leftLabel = "支出",
+                        rightLabel = "收入",
+                        isRightSelected = isCategoryIncome,
+                        onSelect = { income -> if (income != isCategoryIncome) viewModel.toggleCategoryType() }
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(d.spacingMd))

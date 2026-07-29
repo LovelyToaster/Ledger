@@ -1,6 +1,14 @@
 package com.verdantgem.ledger.ui.screens.record
 
 import android.content.pm.PackageManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -41,6 +49,7 @@ import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.domain.matcher.BrandMatcher
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.DateTimePickerDialog
+import com.verdantgem.ledger.ui.components.SegmentedToggle
 
 import com.verdantgem.ledger.ui.theme.WindowWidth
 import com.verdantgem.ledger.ui.theme.dimens
@@ -164,37 +173,15 @@ fun AddRecordScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .widthIn(min = 130.dp, max = 200.dp)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(if (!isIncome) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                    .clickable { isIncome = false },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("支出", color = if (!isIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(if (isIncome) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                    .clickable { isIncome = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("收入", color = if (isIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                            }
-                        }
+                        SegmentedToggle(
+                            leftLabel = "支出",
+                            rightLabel = "收入",
+                            isRightSelected = isIncome,
+                            onSelect = { isIncome = it },
+                            height = 36.dp,
+                            segmentMinWidth = 65.dp,
+                            fontSize = 14.sp
+                        )
                         Spacer(modifier = Modifier.weight(1f))
                         TextButton(onClick = onNavigateToCategoryEdit) {
                             Text("编辑", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -259,39 +246,47 @@ fun AddRecordScreen(
                                     }
                                 }
                                 val expandedInRow = row.firstOrNull { it.name == expandedParent }
-                                if (expandedInRow != null) {
-                                    val subs = currentCategories.filter { it.parentName == expandedInRow.name }
-                                    if (subs.isNotEmpty()) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = 4.dp)
-                                                .background(
-                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
-                                                    RoundedCornerShape(16.dp)
-                                                )
-                                                .padding(vertical = 12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            val subChunked = subs.chunked(gridColumns)
-                                            subChunked.forEach { subRow ->
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    subRow.forEach { sub ->
-                                                        Box(modifier = Modifier.weight(1f)) {
-                                                            CategoryItem(
-                                                                label = sub.name,
-                                                                isSelected = selectedSub == sub.name,
-                                                                onClick = { userTouchedCategory = true; selectedSub = sub.name },
-                                                                icon = sub.icon
-                                                            )
-                                                        }
+                                val subs = remember(expandedInRow, currentCategories) {
+                                    if (expandedInRow != null) currentCategories.filter { it.parentName == expandedInRow.name }
+                                    else emptyList()
+                                }
+                                // 记住最后一次非空子类别，收起动画期间内容不消失
+                                var displaySubs by remember { mutableStateOf(subs) }
+                                if (subs.isNotEmpty()) displaySubs = subs
+                                AnimatedVisibility(
+                                    visible = subs.isNotEmpty(),
+                                    enter = expandVertically(tween(250, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                                    exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(120))
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp)
+                                            .background(
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
+                                                RoundedCornerShape(16.dp)
+                                            )
+                                            .padding(vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        val subChunked = displaySubs.chunked(gridColumns)
+                                        subChunked.forEach { subRow ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                subRow.forEach { sub ->
+                                                    Box(modifier = Modifier.weight(1f)) {
+                                                        CategoryItem(
+                                                            label = sub.name,
+                                                            isSelected = selectedSub == sub.name,
+                                                            onClick = { userTouchedCategory = true; selectedSub = sub.name },
+                                                            icon = sub.icon
+                                                        )
                                                     }
-                                                    repeat(gridColumns - subRow.size) {
-                                                        Spacer(modifier = Modifier.weight(1f))
-                                                    }
+                                                }
+                                                repeat(gridColumns - subRow.size) {
+                                                    Spacer(modifier = Modifier.weight(1f))
                                                 }
                                             }
                                         }
@@ -403,23 +398,43 @@ fun AddRecordScreen(
 
 @Composable
 fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit, icon: String = "default_icon") {
+    val itemBackground by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
+        animationSpec = tween(150),
+        label = "catItemBg"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(150),
+        label = "catIconTint"
+    )
+    val iconContainer by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        animationSpec = tween(150),
+        label = "catIconContainer"
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() }
-            .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+            .background(itemBackground)
             .padding(8.dp)
     ) {
         CategoryIcon(
             icon = icon,
             name = label,
             size = 44.dp,
-            tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+            tint = iconTint,
+            containerColor = iconContainer
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(label, fontSize = 11.sp, fontWeight = if(isSelected) FontWeight.Bold else FontWeight.Normal)
+        Text(
+            label,
+            fontSize = 11.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -472,7 +487,7 @@ fun CompactNumberKeyboard(
                     .clickable { onDoneClick() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Check, contentDescription = "确定", tint = Color.White, modifier = Modifier.size(32.dp))
+                Icon(Icons.Default.Check, contentDescription = "确定", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(32.dp))
             }
         }
     }
