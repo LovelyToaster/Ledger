@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -207,20 +208,6 @@ fun DashboardScreen(
                     )
                 }
             },
-            floatingActionButton = {
-                if (!isSheetOpen) {
-                    FloatingActionButton(
-                        onClick = { isSheetOpen = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "记账")
-                    }
-                }
-            },
-            bottomBar = {
-                Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))
-            }
         ) { padding ->
             Column(
                 modifier = Modifier
@@ -241,9 +228,13 @@ fun DashboardScreen(
                 )
                 Spacer(modifier = Modifier.height(d.spacingLg))
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(d.spacingSm),
-                    contentPadding = PaddingValues(bottom = d.spacingMd)
+                    contentPadding = PaddingValues(
+                        bottom = innerPadding.calculateBottomPadding() + d.spacingMd
+                    )
                 ) {
                     items(
                         count = pagingItems.itemCount,
@@ -339,6 +330,23 @@ fun DashboardScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // FAB 是悬浮底栏的上层操作入口，不能交给 Scaffold 按屏幕底边定位。
+        if (!isSheetOpen) {
+            FloatingActionButton(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(
+                        end = 16.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 16.dp
+                    ),
+                onClick = { isSheetOpen = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "记账")
             }
         }
 
@@ -455,7 +463,7 @@ private fun AdvancedSearchDialog(
                 Spacer(modifier = Modifier.height(4.dp))
                 Surface(
                     onClick = { showCategoryPicker = !showCategoryPicker },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (categoryName != null) MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.surfaceVariant
                 ) {
@@ -504,7 +512,7 @@ private fun AdvancedSearchDialog(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Surface(
                         onClick = { showStartPicker = true },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = if (startTime != null) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
                     ) {
@@ -517,7 +525,7 @@ private fun AdvancedSearchDialog(
                     Text("-", color = MaterialTheme.colorScheme.outline)
                     Surface(
                         onClick = { showEndPicker = true },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = if (endTime != null) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
                     ) {
@@ -817,7 +825,6 @@ fun DashboardCard(
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
     val primary = MaterialTheme.colorScheme.primary
     val error = MaterialTheme.colorScheme.error
-    val tertiary = MaterialTheme.colorScheme.tertiary
 
     // 金额变化时数字平滑过渡
     val animatedIncome by animateFloatAsState(income.toFloat(), tween(500), label = "cardIncome")
@@ -866,12 +873,6 @@ fun DashboardCard(
 
                 if (budget != null) {
                     val percentage = if (budget.monthlyAmount > 0) (animatedExpense / budget.monthlyAmount.toFloat()) else 0f
-                    val progressColor = when {
-                        percentage > 1f -> error
-                        percentage > 0.8f -> tertiary
-                        percentage > 0.5f -> MaterialTheme.colorScheme.secondary
-                        else -> primary
-                    }
                     val now = LocalDate.now()
                     val yearMonth = YearMonth.from(now)
                     val daysInMonth = yearMonth.lengthOfMonth()
@@ -916,14 +917,9 @@ fun DashboardCard(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        LinearProgressIndicator(
-                            progress = { percentage.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = progressColor,
-                            trackColor = onSurfaceVariant.copy(alpha = 0.15f)
+                        BudgetProgressIndicator(
+                            progress = percentage,
+                            modifier = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(MaterialTheme.dimens.spacingSm))
                         Text(
@@ -974,6 +970,37 @@ fun DashboardCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BudgetProgressIndicator(
+    progress: Float,
+    modifier: Modifier = Modifier
+) {
+    val progressFraction = progress.coerceIn(0f, 1f)
+    val progressColor = lerp(
+        MaterialTheme.ledgerColors.income,
+        MaterialTheme.ledgerColors.expense,
+        progressFraction
+    )
+    val shape = RoundedCornerShape(4.dp)
+
+    Box(
+        modifier = modifier
+            .height(8.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+    ) {
+        if (progressFraction > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(progressFraction)
+                    .clip(shape)
+                    .background(progressColor)
+            )
         }
     }
 }
@@ -1175,7 +1202,7 @@ fun QuickInputBar(
                 enabled = text.isNotBlank()
             ) {
                 Icon(
-                    imageVector = Icons.Default.Send,
+                    imageVector = Icons.AutoMirrored.Filled.Send,
                     contentDescription = "发送",
                     tint = if (text.isNotBlank()) {
                         MaterialTheme.colorScheme.primary

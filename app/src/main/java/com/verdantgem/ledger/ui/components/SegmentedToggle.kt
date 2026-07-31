@@ -39,6 +39,7 @@ fun SegmentedToggle(
     height: Dp = 28.dp,
     segmentMinWidth: Dp = 48.dp,
     fontSize: TextUnit = 11.sp,
+    fillWidth: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -48,6 +49,7 @@ fun SegmentedToggle(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ToggleSegment(
+            modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
             label = leftLabel,
             selected = !isRightSelected,
             onClick = { onSelect(false) },
@@ -56,6 +58,7 @@ fun SegmentedToggle(
             fontSize = fontSize
         )
         ToggleSegment(
+            modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
             label = rightLabel,
             selected = isRightSelected,
             onClick = { onSelect(true) },
@@ -68,6 +71,7 @@ fun SegmentedToggle(
 
 @Composable
 private fun ToggleSegment(
+    modifier: Modifier = Modifier,
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -87,7 +91,7 @@ private fun ToggleSegment(
         label = "segmentFg"
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .padding(2.dp)
             .defaultMinSize(minWidth = minWidth)
             .fillMaxHeight()

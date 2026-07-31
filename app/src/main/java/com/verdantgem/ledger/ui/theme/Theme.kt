@@ -35,8 +35,15 @@ fun LedgerTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
+            // 某些 Android 版本会在 Activity 初始化后恢复 decor fitting，
+            // 导致透明导航栏下方露出系统背景，形成悬浮底栏的第二层矩形。
+            WindowCompat.setDecorFitsSystemWindows(window, false)
             window.statusBarColor = Color.Transparent.toArgb()
             window.navigationBarColor = Color.Transparent.toArgb()
+            window.navigationBarDividerColor = Color.Transparent.toArgb()
+            // Edge-to-edge 下导航栏必须保持真正透明；否则 Android 会自动绘制
+            // 对比度保护层，悬浮底栏下方就会出现一块伪“第二层底栏”。
+            window.isNavigationBarContrastEnforced = false
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !darkTheme
             controller.isAppearanceLightNavigationBars = !darkTheme

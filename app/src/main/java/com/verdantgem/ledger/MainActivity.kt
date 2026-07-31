@@ -6,20 +6,28 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -63,74 +71,35 @@ class MainActivity : ComponentActivity() {
 
                 val bottomSlotPx = remember { mutableStateOf(0) }
                 val density = LocalDensity.current
+                val showBottomBar = currentRoute in listOf("dashboard", "statistics", "about")
 
-                Scaffold(
-                    bottomBar = {
-                        val showBottomBar = currentRoute in listOf("dashboard", "statistics", "about")
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onSizeChanged { if (showBottomBar) bottomSlotPx.value = it.height }
-                        ) {
-                            if (showBottomBar) {
-                                NavigationBar(containerColor = Color.Transparent) {
-                                    NavigationBarItem(
-                                        icon = { Icon(Icons.Default.Home, contentDescription = "首页") },
-                                        label = { Text("总览") },
-                                        selected = currentRoute == "dashboard",
-                                        onClick = { 
-                                            navController.navigate("dashboard") {
-                                                popUpTo("dashboard") { saveState = true }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        }
-                                    )
-                                    NavigationBarItem(
-                                        icon = { Icon(Icons.Default.DateRange, contentDescription = "统计") },
-                                        label = { Text("统计") },
-                                        selected = currentRoute == "statistics",
-                                        onClick = { 
-                                            navController.navigate("statistics") {
-                                                popUpTo("dashboard") { saveState = true }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        }
-                                    )
-                                    NavigationBarItem(
-                                        icon = { Icon(Icons.Default.AccountCircle, contentDescription = "关于") },
-                                        label = { Text("关于") },
-                                        selected = currentRoute == "about",
-                                        onClick = { 
-                                            navController.navigate("about") {
-                                                popUpTo("dashboard") { saveState = true }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        }
-                                    )
-                                }
-                            } else if (bottomSlotPx.value > 0) {
-                                Spacer(modifier = Modifier.height(with(density) { bottomSlotPx.value.toDp() }))
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        val bottomBarPadding = PaddingValues(
+                            bottom = if (showBottomBar) {
+                                with(density) { bottomSlotPx.value.toDp() }
+                            } else {
+                                0.dp
                             }
-                        }
-                    }
-                ) { innerPadding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = "dashboard",
-                        enterTransition = { AppTransitions.enterTransition(initialState, targetState) },
-                        exitTransition = { AppTransitions.exitTransition(initialState, targetState) },
-                        popEnterTransition = { AppTransitions.popEnterTransition() },
-                        popExitTransition = { AppTransitions.popExitTransition() }
-                    ) {
+                        )
+                        NavHost(
+                            modifier = Modifier.fillMaxSize(),
+                            navController = navController,
+                            startDestination = "dashboard",
+                            enterTransition = { AppTransitions.enterTransition(initialState, targetState) },
+                            exitTransition = { AppTransitions.exitTransition(initialState, targetState) },
+                            popEnterTransition = { AppTransitions.popEnterTransition() },
+                            popExitTransition = { AppTransitions.popExitTransition() }
+                        ) {
                         composable("dashboard") { 
                             DashboardScreen(
                                 onNavigateToAddRecord = { navController.navigate("add_record") },
                                 onNavigateToRecordDetail = { recordId -> navController.navigate("record_detail/$recordId") },
                                 onNavigateToBudget = { navController.navigate("budget_edit") },
-                                innerPadding = innerPadding
+                                innerPadding = bottomBarPadding
                             ) 
                         }
                         composable(
@@ -225,21 +194,19 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("statistics") { 
-                            Box(modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())) {
-                                com.verdantgem.ledger.ui.screens.statistics.StatisticsScreen(
-                                    onNavigateToCategoryRecords = { name, isParent, start, end, isIncome ->
-                                        val encodedName = URLEncoder.encode(name, "UTF-8")
-                                        navController.navigate("category_records/$encodedName/$isParent/$start/$end/$isIncome")
-                                    }
-                                )
-                            }
+                            com.verdantgem.ledger.ui.screens.statistics.StatisticsScreen(
+                                contentBottomPadding = bottomBarPadding.calculateBottomPadding(),
+                                onNavigateToCategoryRecords = { name, isParent, start, end, isIncome ->
+                                    val encodedName = URLEncoder.encode(name, "UTF-8")
+                                    navController.navigate("category_records/$encodedName/$isParent/$start/$end/$isIncome")
+                                }
+                            )
                         }
                         composable("about") {
-                            Box(modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())) {
-                                com.verdantgem.ledger.ui.screens.about.AboutScreen(
-                                    onNavigateToSettings = { navController.navigate("settings") }
-                                )
-                            }
+                            com.verdantgem.ledger.ui.screens.about.AboutScreen(
+                                contentBottomPadding = bottomBarPadding.calculateBottomPadding(),
+                                onNavigateToSettings = { navController.navigate("settings") }
+                            )
                         }
                         composable("settings") {
                             com.verdantgem.ledger.ui.screens.settings.SettingsScreen(
@@ -290,9 +257,143 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         }
+                        }
+
+                        AnimatedVisibility(
+                            visible = showBottomBar,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                            enter = fadeIn(animationSpec = tween(180)) +
+                                slideInVertically(
+                                    animationSpec = tween(240),
+                                    initialOffsetY = { it }
+                                ),
+                            exit = fadeOut(animationSpec = tween(140)) +
+                                slideOutVertically(
+                                    animationSpec = tween(220),
+                                    targetOffsetY = { it }
+                                )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .onSizeChanged { bottomSlotPx.value = it.height }
+                            ) {
+                                FloatingBottomBar(
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                    currentRoute = currentRoute,
+                                    onNavigate = { route ->
+                                        navController.navigate(route) {
+                                            popUpTo("dashboard") { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FloatingBottomBar(
+    modifier: Modifier = Modifier,
+    currentRoute: String?,
+    onNavigate: (String) -> Unit
+) {
+    val selectedColor = MaterialTheme.colorScheme.primary
+    val barContentColor = MaterialTheme.colorScheme.onSurface
+    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+        contentColor = barContentColor,
+        tonalElevation = 0.dp,
+        shadowElevation = 4.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(80.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FloatingBottomBarItem(
+                icon = { Icon(Icons.Default.Home, contentDescription = "首页") },
+                label = "总览",
+                selected = currentRoute == "dashboard",
+                selectedColor = selectedColor,
+                selectedIndicatorColor = selectedIndicatorColor,
+                unselectedColor = unselectedColor,
+                onClick = { onNavigate("dashboard") }
+            )
+            FloatingBottomBarItem(
+                icon = { Icon(Icons.Default.DateRange, contentDescription = "统计") },
+                label = "统计",
+                selected = currentRoute == "statistics",
+                selectedColor = selectedColor,
+                selectedIndicatorColor = selectedIndicatorColor,
+                unselectedColor = unselectedColor,
+                onClick = { onNavigate("statistics") }
+            )
+            FloatingBottomBarItem(
+                icon = { Icon(Icons.Default.Info, contentDescription = "关于") },
+                label = "关于",
+                selected = currentRoute == "about",
+                selectedColor = selectedColor,
+                selectedIndicatorColor = selectedIndicatorColor,
+                unselectedColor = unselectedColor,
+                onClick = { onNavigate("about") }
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.FloatingBottomBarItem(
+    icon: @Composable () -> Unit,
+    label: String,
+    selected: Boolean,
+    selectedColor: Color,
+    selectedIndicatorColor: Color,
+    unselectedColor: Color,
+    onClick: () -> Unit
+) {
+    val tint = if (selected) selectedColor else unselectedColor
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) selectedIndicatorColor else Color.Transparent)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            CompositionLocalProvider(LocalContentColor provides tint) {
+                icon()
+            }
+        }
+        Text(
+            text = label,
+            color = tint,
+            style = MaterialTheme.typography.labelMedium
+        )
     }
 }

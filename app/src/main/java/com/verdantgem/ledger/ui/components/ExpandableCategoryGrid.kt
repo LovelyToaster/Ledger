@@ -57,23 +57,17 @@ fun ExpandableCategoryGrid(
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (showIncomeToggle && onIsIncomeChange != null) {
-            Row(
+            SegmentedToggle(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = !isIncome,
-                    onClick = { onIsIncomeChange(false) },
-                    label = { Text("支出") },
-                    modifier = Modifier.weight(1f)
-                )
-                FilterChip(
-                    selected = isIncome,
-                    onClick = { onIsIncomeChange(true) },
-                    label = { Text("收入") },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                leftLabel = "支出",
+                rightLabel = "收入",
+                isRightSelected = isIncome,
+                onSelect = onIsIncomeChange,
+                height = 36.dp,
+                segmentMinWidth = 72.dp,
+                fontSize = 12.sp,
+                fillWidth = true
+            )
             Spacer(modifier = Modifier.height(8.dp))
         }
 

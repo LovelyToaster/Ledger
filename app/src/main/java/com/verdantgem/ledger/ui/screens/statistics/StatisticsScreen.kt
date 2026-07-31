@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -237,6 +238,7 @@ private fun computeStatsTimeRange(mode: StatsMode, date: Calendar): Pair<Long, L
 @Composable
 fun StatisticsScreen(
     viewModel: StatisticsViewModel = hiltViewModel(),
+    contentBottomPadding: Dp = 0.dp,
     onNavigateToCategoryRecords: (String, Boolean, Long, Long, Boolean) -> Unit = { _, _, _, _, _ -> }
 ) {
     val d = MaterialTheme.dimens
@@ -277,7 +279,8 @@ fun StatisticsScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(scrollState),
+                .verticalScroll(scrollState)
+                .padding(bottom = contentBottomPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TabRow(

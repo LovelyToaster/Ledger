@@ -6,8 +6,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,7 +19,10 @@ import com.verdantgem.ledger.BuildConfig
 import com.verdantgem.ledger.ui.theme.dimens
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onNavigateToSettings: () -> Unit) {
+fun AboutScreen(
+    contentBottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    onNavigateToSettings: () -> Unit
+) {
     val d = MaterialTheme.dimens
     Scaffold(
         topBar = {
@@ -35,7 +38,8 @@ fun AboutScreen(onNavigateToSettings: () -> Unit) {
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = d.spacingMd),
+                .padding(horizontal = d.spacingMd)
+                .padding(bottom = contentBottomPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             
@@ -68,7 +72,7 @@ fun AboutScreen(onNavigateToSettings: () -> Unit) {
                 ListItem(
                     headlineContent = { Text("设置", fontWeight = FontWeight.Bold) },
                     leadingContent = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    trailingContent = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                     modifier = Modifier.clickable { onNavigateToSettings() }
                 )
             }
