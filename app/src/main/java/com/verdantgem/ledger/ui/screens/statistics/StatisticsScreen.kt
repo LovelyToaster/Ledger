@@ -42,6 +42,7 @@ import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.SegmentedToggle
 import com.verdantgem.ledger.ui.theme.dimens
 import com.verdantgem.ledger.ui.theme.ledgerColors
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -271,7 +272,18 @@ fun StatisticsScreen(
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
-        val scrollState = remember { ScrollState(viewModel.consumeScrollPosition() ?: 0) }
+        // ScrollState 的初始值会在内容测量前应用；此时 maxValue 还是 0，
+        // 返回分类明细页时保存的偏移量会被归零。先创建正常状态，等内容测量完成后再恢复。
+        val restoredScrollPosition = remember { viewModel.consumeScrollPosition() }
+        // 不使用 rememberScrollState()：它带有 rememberSaveable，会让普通返回也恢复旧位置。
+        // 只有分类明细跳转由 ViewModel 显式恢复，其他界面返回保持从顶部开始。
+        val scrollState = remember { ScrollState(0) }
+        LaunchedEffect(restoredScrollPosition) {
+            val target = restoredScrollPosition ?: return@LaunchedEffect
+            if (target <= 0) return@LaunchedEffect
+            snapshotFlow { scrollState.maxValue }.first { it > 0 }
+            scrollState.scrollTo(target.coerceIn(0, scrollState.maxValue))
+        }
         LaunchedEffect(scrollState.value) {
             viewModel.saveCurrentScroll(scrollState.value)
         }
@@ -602,7 +614,8 @@ fun CategoryRankingList(
                 isIncome = isCategoryIncome,
                 categories = allCategories,
                 onCategoryClick = { displayName ->
-                    viewModel.skipNextReset()
+                    // 点击发生在滚动回调异步保存之前，直接同步记录当前位置，避免返回时回到顶部。
+                    viewModel.skipNextReset(scrollState.value)
                     val (startTime, endTime) = computeStatsTimeRange(mode, selectedDate)
                     if (showDetail) {
                         val category = allCategories.firstOrNull {

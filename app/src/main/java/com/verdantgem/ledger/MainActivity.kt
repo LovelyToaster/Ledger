@@ -79,11 +79,9 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         val bottomBarPadding = PaddingValues(
-                            bottom = if (showBottomBar) {
-                                with(density) { bottomSlotPx.value.toDp() }
-                            } else {
-                                0.dp
-                            }
+                            // 主页面离开到子页面时仍保留底栏占位，避免可滚动内容的
+                            // bottom padding 突然变为 0，导致 scrollState 被夹回顶部。
+                            bottom = with(density) { bottomSlotPx.value.toDp() }
                         )
                         NavHost(
                             modifier = Modifier.fillMaxSize(),

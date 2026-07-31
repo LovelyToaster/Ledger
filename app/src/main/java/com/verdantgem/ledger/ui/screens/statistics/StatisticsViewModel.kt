@@ -411,7 +411,12 @@ class StatisticsViewModel @Inject constructor(
     private var currentScrollPosition = 0
     private var savedScrollPosition: Int? = null
 
-    fun skipNextReset() {
+    fun skipNextReset(scrollPosition: Int? = null) {
+        if (scrollPosition != null) {
+            currentScrollPosition = scrollPosition
+            // 先写入目标位置，避免导航转场期间 onDispose 尚未执行时丢失恢复值。
+            savedScrollPosition = scrollPosition
+        }
         skipNextReset = true
     }
 
@@ -420,7 +425,15 @@ class StatisticsViewModel @Inject constructor(
     }
 
     fun saveScrollOnExit() {
-        savedScrollPosition = if (skipNextReset) currentScrollPosition else null
+        if (skipNextReset) {
+            // 分类跳转时已在点击事件中同步保存位置，避免转场期间布局变化后的
+            // 临时滚动值覆盖正确的恢复位置。
+            if (savedScrollPosition == null) {
+                savedScrollPosition = currentScrollPosition
+            }
+        } else {
+            savedScrollPosition = null
+        }
     }
 
     fun consumeScrollPosition(): Int? {
