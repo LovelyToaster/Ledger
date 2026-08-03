@@ -51,6 +51,9 @@ class LedgerRepository @Inject constructor(
     val allCategories: Flow<List<Category>> = categoryDao.getAllCategories()
     val allBrandMappings: Flow<List<BrandMapping>> = brandMappingDao.getAllMappings()
 
+    fun getNoteSuggestions(query: String, limit: Int = 6): Flow<List<String>> =
+        recordDao.getNoteSuggestions(query.trim(), limit)
+
     val totalExpenseFlow: Flow<Double> = recordDao.getTotalExpenseFlow()
     val totalIncomeFlow: Flow<Double> = recordDao.getTotalIncomeFlow()
 

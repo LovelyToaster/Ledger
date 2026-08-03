@@ -64,6 +64,19 @@ interface RecordDao {
     @Query("SELECT * FROM records WHERE note = :note AND deleted = 0 ORDER BY date DESC LIMIT 1")
     suspend fun findLastRecordByNote(note: String): Record?
 
+    @Query("""
+        SELECT TRIM(note)
+        FROM records
+        WHERE deleted = 0
+          AND TRIM(note) != ''
+          AND TRIM(note) LIKE '%' || :query || '%'
+          AND TRIM(note) != :query
+        GROUP BY TRIM(note)
+        ORDER BY MAX(date) DESC
+        LIMIT :limit
+    """)
+    fun getNoteSuggestions(query: String, limit: Int = 6): Flow<List<String>>
+
     @Query("SELECT COALESCE(SUM(amount), 0) FROM records WHERE deleted = 0 AND categoryName NOT IN (SELECT name FROM categories WHERE isIncome = 1)")
     fun getTotalExpenseFlow(): Flow<Double>
 

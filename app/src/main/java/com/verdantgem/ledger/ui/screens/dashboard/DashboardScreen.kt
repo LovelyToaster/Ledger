@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,7 @@ import com.verdantgem.ledger.domain.parser.SmartParser
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.DateTimePickerDialog
 import com.verdantgem.ledger.ui.components.ExpandableCategoryGrid
+import com.verdantgem.ledger.ui.components.NoteSuggestionPanel
 import com.verdantgem.ledger.ui.components.QuickCategoryPicker
 import com.verdantgem.ledger.ui.theme.dimens
 import com.verdantgem.ledger.ui.theme.ledgerColors
@@ -84,12 +87,13 @@ fun DashboardScreen(
     val selectedIds by viewModel.selectedIds.collectAsState()
     val allCategories by viewModel.allCategories.collectAsState()
     val allBrandMappings by viewModel.allBrandMappings.collectAsState()
+    val noteSuggestions by viewModel.noteSuggestions.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
     val dailyAggregates by viewModel.dailyAggregates.collectAsState()
     val d = MaterialTheme.dimens
 
     var isSearchExpanded by remember { mutableStateOf(false) }
-    var inputText by remember { mutableStateOf("") }
+    var inputText by remember { mutableStateOf(TextFieldValue("")) }
     var isSheetOpen by remember { mutableStateOf(false) }
     var quickCategoryName by remember { mutableStateOf("") }
     var quickBillDate by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -105,6 +109,15 @@ fun DashboardScreen(
         if (isSheetOpen) {
             quickBillDate = System.currentTimeMillis()
         }
+    }
+    LaunchedEffect(inputText.text, isSheetOpen) {
+        val parsed = SmartParser.parse(inputText.text)
+        val query = when {
+            parsed == null -> inputText.text.trim()
+            parsed.note != "未命名支出" -> parsed.note.trim()
+            else -> ""
+        }
+        viewModel.setNoteSuggestionQuery(if (isSheetOpen) query else "")
     }
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -374,8 +387,8 @@ fun DashboardScreen(
                     text = inputText,
                     onTextChange = { inputText = it },
                     onSend = { categoryName, isIncome, billDate ->
-                        viewModel.quickRecord(inputText, categoryName, isIncome, billDate = billDate)
-                        inputText = ""
+                        viewModel.quickRecord(inputText.text, categoryName, isIncome, billDate = billDate)
+                        inputText = TextFieldValue("")
                         isSheetOpen = false
                     },
                     onExpand = {
@@ -386,6 +399,7 @@ fun DashboardScreen(
                     focusRequester = focusRequester,
                     categories = allCategories,
                     brandMappings = allBrandMappings,
+                    noteSuggestions = noteSuggestions,
                     selectedCategory = quickCategoryName,
                     onCategoryChange = { quickCategoryName = it },
                     billDate = quickBillDate,
@@ -635,14 +649,15 @@ private fun GridCategoryPicker(
 
 @Composable
 private fun QuickRecordOverlay(
-    text: String,
-    onTextChange: (String) -> Unit,
+    text: TextFieldValue,
+    onTextChange: (TextFieldValue) -> Unit,
     onSend: (categoryName: String?, isIncome: Boolean, billDate: Long) -> Unit,
     onExpand: () -> Unit,
     onDismiss: () -> Unit,
     focusRequester: FocusRequester,
     categories: List<Category>,
     brandMappings: List<BrandMapping>,
+    noteSuggestions: List<String>,
     selectedCategory: String,
     onCategoryChange: (String) -> Unit,
     billDate: Long,
@@ -664,7 +679,7 @@ private fun QuickRecordOverlay(
         animationSpec = tween(250, easing = FastOutSlowInEasing),
         label = "sheetProgress"
     )
-    val parseResult = remember(text) { SmartParser.parse(text) }
+    val parseResult = remember(text.text) { SmartParser.parse(text.text) }
     val parsedNote = parseResult?.note?.takeIf { it != "未命名支出" }
     val parsedAmount = parseResult?.amount
 
@@ -726,6 +741,20 @@ private fun QuickRecordOverlay(
                         onDismiss = { showCategoryPicker = false }
                     )
                 } else {
+                    NoteSuggestionPanel(
+                        suggestions = noteSuggestions,
+                        onSuggestionClick = { suggestion ->
+                            val completedText = completeQuickInput(text.text, suggestion)
+                            onTextChange(
+                                TextFieldValue(
+                                    text = completedText,
+                                    selection = TextRange(completedText.length)
+                                )
+                            )
+                        },
+                        modifier = Modifier.padding(bottom = d.spacingSm)
+                    )
+
                     QuickInputBar(
                         text = text,
                         onTextChange = onTextChange,
@@ -811,6 +840,14 @@ private fun QuickRecordOverlay(
         delay(100)
         focusRequester.requestFocus()
     }
+}
+
+private fun completeQuickInput(text: String, suggestion: String): String {
+    val amount = Regex("""\d+(?:\.\d+)?""")
+        .findAll(text)
+        .lastOrNull()
+        ?.value
+    return if (amount != null) "$suggestion $amount" else suggestion
 }
 
 @Composable
@@ -1151,8 +1188,8 @@ private fun EmptyRecordsPlaceholder() {
 
 @Composable
 fun QuickInputBar(
-    text: String,
-    onTextChange: (String) -> Unit,
+    text: TextFieldValue,
+    onTextChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
     onExpand: () -> Unit,
     focusRequester: FocusRequester
@@ -1199,12 +1236,12 @@ fun QuickInputBar(
             )
             IconButton(
                 onClick = onSend,
-                enabled = text.isNotBlank()
+                enabled = text.text.isNotBlank()
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Send,
                     contentDescription = "发送",
-                    tint = if (text.isNotBlank()) {
+                    tint = if (text.text.isNotBlank()) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.outline

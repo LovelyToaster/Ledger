@@ -2,6 +2,8 @@ package com.verdantgem.ledger.ui.screens.record
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import com.verdantgem.ledger.data.model.BrandMapping
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.data.remote.AddressResult
@@ -13,10 +15,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CategoryViewModel @Inject constructor(
     private val repository: LedgerRepository,
@@ -30,6 +39,22 @@ class CategoryViewModel @Inject constructor(
 
     val allBrandMappings: StateFlow<List<BrandMapping>> = repository.allBrandMappings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _noteSuggestionQuery = MutableStateFlow("")
+    val noteSuggestions: StateFlow<List<String>> = _noteSuggestionQuery
+        .debounce(120)
+        .map { it.trim() }
+        .distinctUntilChanged()
+        .flatMapLatest { query ->
+            if (query.isBlank()) flowOf(emptyList())
+            else repository.getNoteSuggestions(query)
+        }
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setNoteSuggestionQuery(query: String) {
+        _noteSuggestionQuery.value = query
+    }
 
     /** 分类编辑页面的父类别展开状态，提升到 ViewModel 以避免 Navigation 跳转丢失 */
     private val _expandedParentIds = MutableStateFlow<Set<Long>>(emptySet())

@@ -15,6 +15,8 @@ import com.verdantgem.ledger.data.remote.LocationProvider
 import com.verdantgem.ledger.data.remote.SyncManager
 import com.verdantgem.ledger.data.repository.LedgerRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -82,6 +84,7 @@ private fun getDateGroupLabel(dateMillis: Long): String {
     }
 }
 
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val repository: LedgerRepository,
@@ -145,6 +148,22 @@ class DashboardViewModel @Inject constructor(
 
     val allBrandMappings: StateFlow<List<BrandMapping>> = repository.allBrandMappings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _noteSuggestionQuery = MutableStateFlow("")
+    val noteSuggestions: StateFlow<List<String>> = _noteSuggestionQuery
+        .debounce(120)
+        .map { it.trim() }
+        .distinctUntilChanged()
+        .flatMapLatest { query ->
+            if (query.isBlank()) flowOf(emptyList())
+            else repository.getNoteSuggestions(query)
+        }
+        .catch { emit(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setNoteSuggestionQuery(query: String) {
+        _noteSuggestionQuery.value = query
+    }
 
     val dailyAggregates: StateFlow<Map<String, DailyAggregateItem>> = combine(
         repository.allRecords, repository.allCategories

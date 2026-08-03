@@ -31,7 +31,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +51,7 @@ import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.domain.matcher.BrandMatcher
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.DateTimePickerDialog
+import com.verdantgem.ledger.ui.components.NoteSuggestionPanel
 import com.verdantgem.ledger.ui.components.SegmentedToggle
 
 import com.verdantgem.ledger.ui.theme.WindowWidth
@@ -64,6 +67,7 @@ fun AddRecordScreen(
 ) {
     val allCategories by viewModel.allCategories.collectAsState()
     val allBrandMappings by viewModel.allBrandMappings.collectAsState()
+    val noteSuggestions by viewModel.noteSuggestions.collectAsState()
     val d = MaterialTheme.dimens
     val windowSize = MaterialTheme.windowSize
     val gridColumns = when (windowSize.width) {
@@ -73,7 +77,8 @@ fun AddRecordScreen(
     }
     var isIncome by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("0.00") }
-    var note by remember { mutableStateOf("") }
+    var noteFieldValue by remember { mutableStateOf(TextFieldValue("")) }
+    val note = noteFieldValue.text
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -84,7 +89,13 @@ fun AddRecordScreen(
         }
     }
     DisposableEffect(Unit) {
-        onDispose { viewModel.stopLocation() }
+        onDispose {
+            viewModel.stopLocation()
+            viewModel.setNoteSuggestionQuery("")
+        }
+    }
+    LaunchedEffect(note) {
+        viewModel.setNoteSuggestionQuery(note)
     }
     LaunchedEffect(Unit) {
         if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -297,6 +308,19 @@ fun AddRecordScreen(
                     }
                 }
 
+                NoteSuggestionPanel(
+                    suggestions = noteSuggestions,
+                    onSuggestionClick = { suggestion ->
+                        noteFieldValue = TextFieldValue(
+                            text = suggestion,
+                            selection = TextRange(suggestion.length)
+                        )
+                    },
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 4.dp)
+                )
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -316,8 +340,8 @@ fun AddRecordScreen(
                         )
                     }
                     TextField(
-                        value = note,
-                        onValueChange = { note = it },
+                        value = noteFieldValue,
+                        onValueChange = { noteFieldValue = it },
                         placeholder = { Text("备注", fontSize = 14.sp) },
                         modifier = Modifier.weight(1f),
                         colors = TextFieldDefaults.colors(
