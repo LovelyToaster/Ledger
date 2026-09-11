@@ -49,6 +49,9 @@ interface RecordDao {
     @Query("UPDATE records SET deleted = 1, updatedAt = :now WHERE id = :id")
     suspend fun softDeleteRecord(id: Long, now: Long = System.currentTimeMillis())
 
+    @Query("UPDATE records SET deleted = 1, updatedAt = :now WHERE id IN (:ids)")
+    suspend fun softDeleteRecords(ids: List<Long>, now: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM records WHERE deleted = 1")
     suspend fun purgeDeletedRecords()
 

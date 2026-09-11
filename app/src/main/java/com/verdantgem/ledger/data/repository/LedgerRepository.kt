@@ -23,6 +23,10 @@ import com.verdantgem.ledger.data.remote.toSync
 import com.verdantgem.ledger.domain.parser.SmartParser
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,6 +42,7 @@ class LedgerRepository @Inject constructor(
     private val syncChangeLogDao: SyncChangeLogDao,
     @ApplicationContext private val context: Context
 ) {
+    private val databaseRepairMutex = Mutex()
     private val prefs = context.getSharedPreferences("ledger_settings", Context.MODE_PRIVATE)
     private val deviceId: String by lazy {
         var id = prefs.getString("device_id", null)
@@ -337,6 +342,96 @@ class LedgerRepository @Inject constructor(
         if (count > 0) changeNotifier.notifyChange()
         return count
     }
+
+    /**
+     * 检查可见账单中的完全重复项。
+     *
+     * 只把账单内容字段作为匹配条件，忽略本地 id、同步 UUID 和系统时间字段。
+     * 这样既能发现重复点击/重复导入产生的行，也不会把仅金额或备注相同的正常账单混在一起。
+     */
+    suspend fun inspectDatabase(): DatabaseHealthReport = withContext(Dispatchers.IO) {
+        buildDatabaseHealthReport(recordDao.getAllRecordsForSync())
+    }
+
+    /**
+     * 每组重复记录保留最早创建的一条，其余记录软删除，并写入同步变更日志。
+     * 软删除不会立即物理清除数据，便于同步到其他设备，也保留了恢复空间。
+     */
+    suspend fun repairDuplicateRecords(): DatabaseRepairResult = databaseRepairMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val before = buildDatabaseHealthReport(recordDao.getAllRecordsForSync())
+            val duplicateRecords = before.duplicateGroups
+                .flatMap { it.duplicateRecords }
+                .distinctBy { it.id }
+
+            if (duplicateRecords.isEmpty()) {
+                return@withContext DatabaseRepairResult(0, 0)
+            }
+
+            val now = System.currentTimeMillis()
+            database.withTransaction {
+                // 先写变更日志，再软删除，确保自动同步能传播修复结果。
+                duplicateRecords.forEach { record ->
+                    logRecordChange(record.copy(deleted = true, updatedAt = now), "delete")
+                }
+                // 分批执行，避免重复记录很多时超过 SQLite 的绑定参数上限。
+                duplicateRecords
+                    .map { it.id }
+                    .chunked(500)
+                    .forEach { ids -> recordDao.softDeleteRecords(ids, now) }
+            }
+            changeNotifier.notifyChange()
+
+            val after = buildDatabaseHealthReport(recordDao.getAllRecordsForSync())
+            DatabaseRepairResult(
+                deletedDuplicateCount = duplicateRecords.size,
+                remainingDuplicateCount = after.duplicateRecordCount
+            )
+        }
+    }
+
+    private fun buildDatabaseHealthReport(records: List<Record>): DatabaseHealthReport {
+        val activeRecords = records.filter { !it.deleted }
+        val duplicateGroups = activeRecords
+            .groupBy { record ->
+                RecordDuplicateKey(
+                    amount = record.amount,
+                    categoryName = record.categoryName.trim(),
+                    note = record.note.trim(),
+                    date = record.date,
+                    address = record.address.trim(),
+                    latitude = record.latitude,
+                    longitude = record.longitude
+                )
+            }
+            .values
+            .filter { it.size > 1 }
+            .map { group ->
+                DuplicateRecordGroup(
+                    records = group.sortedWith(compareBy<Record> { it.createdAt }.thenBy { it.id })
+                )
+            }
+            .sortedWith(
+                compareBy<DuplicateRecordGroup> { it.keptRecord.date }
+                    .thenBy { it.keptRecord.id }
+            )
+
+        return DatabaseHealthReport(
+            totalRecords = records.size,
+            activeRecords = activeRecords.size,
+            duplicateGroups = duplicateGroups
+        )
+    }
+
+    private data class RecordDuplicateKey(
+        val amount: Double,
+        val categoryName: String,
+        val note: String,
+        val date: Long,
+        val address: String,
+        val latitude: Double?,
+        val longitude: Double?
+    )
 
     suspend fun seedDefaultCategories() {
         if (categoryDao.getCategoryCount() > 0) {

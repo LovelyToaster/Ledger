@@ -212,6 +212,7 @@ class MainActivity : ComponentActivity() {
                                 onNavigateToWebDav = { navController.navigate("webdav_config") },
                                 onNavigateToTheme = { navController.navigate("theme_setting") },
                                 onNavigateToImportExport = { navController.navigate("import_export") },
+                                onNavigateToDatabaseHealth = { navController.navigate("database_health") },
                                 themeMode = themeMode
                             )
                         }
@@ -230,6 +231,11 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("import_export") {
                             com.verdantgem.ledger.ui.screens.settings.ImportExportScreen(
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable("database_health") {
+                            com.verdantgem.ledger.ui.screens.settings.DatabaseHealthScreen(
                                 onBack = { navController.popBackStack() }
                             )
                         }

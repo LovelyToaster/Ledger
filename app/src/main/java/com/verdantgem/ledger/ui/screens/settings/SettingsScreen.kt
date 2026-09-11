@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.*
@@ -20,6 +21,7 @@ fun SettingsScreen(
     onNavigateToWebDav: () -> Unit,
     onNavigateToTheme: () -> Unit,
     onNavigateToImportExport: () -> Unit,
+    onNavigateToDatabaseHealth: () -> Unit,
     themeMode: com.verdantgem.ledger.ui.theme.ThemeMode
 ) {
     Scaffold(
@@ -59,6 +61,16 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Default.FileUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 modifier = Modifier.clickable { onNavigateToImportExport() }
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), thickness = 0.5.dp)
+
+            ListItem(
+                headlineContent = { Text("数据库检查") },
+                supportingContent = { Text("查找并修复重复记账条目") },
+                leadingContent = { Icon(Icons.Default.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                modifier = Modifier.clickable { onNavigateToDatabaseHealth() }
             )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), thickness = 0.5.dp)
