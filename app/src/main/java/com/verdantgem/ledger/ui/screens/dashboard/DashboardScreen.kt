@@ -666,6 +666,7 @@ private fun QuickRecordOverlay(
 ) {
     val d = MaterialTheme.dimens
     var showCategoryPicker by remember { mutableStateOf(false) }
+    var isSending by remember { mutableStateOf(false) }
     // 入场动画：遮罩淡入 + 面板从底部滑入
     var overlayVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { overlayVisible = true }
@@ -759,6 +760,8 @@ private fun QuickRecordOverlay(
                         text = text,
                         onTextChange = onTextChange,
                         onSend = {
+                            if (isSending || text.text.isBlank()) return@QuickInputBar
+                            isSending = true
                             val finalCategory = selectedCategory.ifBlank { matchedCategory?.name }
                             if (parsedNote != null && parsedNote.length >= 2 && selectedCategory.isNotBlank()) {
                                 onRecordUserChoice(parsedNote, selectedCategory)

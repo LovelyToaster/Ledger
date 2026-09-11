@@ -8,6 +8,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,8 +72,22 @@ class MainActivity : ComponentActivity() {
                 val currentRoute = navBackStackEntry?.destination?.route
 
                 val bottomSlotPx = remember { mutableStateOf(0) }
+                val selectedBottomRoute = remember { mutableStateOf("dashboard") }
+                val pendingBottomRoute = remember { mutableStateOf<String?>(null) }
                 val density = LocalDensity.current
                 val showBottomBar = currentRoute in listOf("dashboard", "statistics", "about")
+
+                LaunchedEffect(currentRoute) {
+                    if (currentRoute in listOf("dashboard", "statistics", "about")) {
+                        val pendingRoute = pendingBottomRoute.value
+                        // popUpTo("dashboard") 切换 Tab 时会短暂经过 dashboard，
+                        // 只有到达目标 Tab 后才同步选中态，避免按钮闪回总览。
+                        if (pendingRoute == null || currentRoute == pendingRoute) {
+                            selectedBottomRoute.value = currentRoute!!
+                            pendingBottomRoute.value = null
+                        }
+                    }
+                }
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -285,12 +301,16 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 FloatingBottomBar(
                                     modifier = Modifier.align(Alignment.BottomCenter),
-                                    currentRoute = currentRoute,
+                                    currentRoute = selectedBottomRoute.value,
                                     onNavigate = { route ->
-                                        navController.navigate(route) {
-                                            popUpTo("dashboard") { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
+                                        if (route != selectedBottomRoute.value) {
+                                            selectedBottomRoute.value = route
+                                            pendingBottomRoute.value = route
+                                            navController.navigate(route) {
+                                                popUpTo("dashboard") { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
                                         }
                                     }
                                 )
@@ -373,27 +393,27 @@ private fun RowScope.FloatingBottomBarItem(
     onClick: () -> Unit
 ) {
     val tint = if (selected) selectedColor else unselectedColor
+    val indicatorColor = if (selected) selectedIndicatorColor else Color.Transparent
+
     Column(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
+            .background(indicatorColor)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (selected) selectedIndicatorColor else Color.Transparent)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            CompositionLocalProvider(LocalContentColor provides tint) {
-                icon()
-            }
+        CompositionLocalProvider(LocalContentColor provides tint) {
+            icon()
         }
+
         Text(
             text = label,
             color = tint,

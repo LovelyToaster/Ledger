@@ -119,6 +119,7 @@ fun AddRecordScreen(
     var billDate by remember { mutableStateOf(System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var userTouchedCategory by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
     val noteMatchedCategory = remember(note, allCategories, allBrandMappings) {
         val parsedNote = note.trim().takeIf { it.isNotEmpty() } ?: return@remember null
         BrandMatcher.matchBest(parsedNote, allCategories, allBrandMappings)
@@ -134,6 +135,7 @@ fun AddRecordScreen(
     }
 
     fun save() {
+        if (isSaving) return
         if (selectedSub.isEmpty()) {
             Toast.makeText(context, "请选择分类", Toast.LENGTH_SHORT).show()
             return
@@ -143,20 +145,26 @@ fun AddRecordScreen(
             Toast.makeText(context, "请输入有效金额", Toast.LENGTH_SHORT).show()
             return
         }
+        // 定位和数据库写入都是异步操作，点击确认后先锁住入口，避免一次操作插入多条记录。
+        isSaving = true
         scope.launch {
-            val success = viewModel.saveRecord(
-                amount = amt,
-                note = note,
-                categoryName = selectedSub,
-                isIncome = isIncome,
-                billDate = billDate
-            )
-            if (success) {
-                val trimmedNote = note.trim()
-                if (trimmedNote.length >= 2 && selectedSub.isNotEmpty()) {
-                    viewModel.recordUserChoice(trimmedNote, selectedSub)
+            try {
+                val success = viewModel.saveRecord(
+                    amount = amt,
+                    note = note,
+                    categoryName = selectedSub,
+                    isIncome = isIncome,
+                    billDate = billDate
+                )
+                if (success) {
+                    val trimmedNote = note.trim()
+                    if (trimmedNote.length >= 2 && selectedSub.isNotEmpty()) {
+                        viewModel.recordUserChoice(trimmedNote, selectedSub)
+                    }
+                    onBack()
                 }
-                onBack()
+            } finally {
+                isSaving = false
             }
         }
     }
