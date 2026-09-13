@@ -233,16 +233,22 @@ class SyncManager @Inject constructor(
                         // 1. 断裂升级：清理旧 v2 残留（manifest.json → 已废弃）
                         migrateFromV2(url, user, pass, cryptoPassword, syncUsername, dispatcher)
 
-                        // 2. 新设备加入：变更日志为空时，从本地数据种子初始变更
+                        // 2. 分类预算格式升级：重置游标，确保已读过的旧批次也会重新解析
+                        migrateCategoryBudgetSyncOnce()
+
+                        // 3. 新设备加入：变更日志为空时，从本地数据种子初始变更
                         seedChangeLogFromLocalData()
 
-                        // 3. 拉取远程变更
+                        // 4. 拉取远程变更
                         pullChanges(url, user, pass, cryptoPassword, syncUsername, dispatcher)
 
-                        // 4. 推送本地变更
+                        // 5. 将旧批次产生的孤立分类预算绑定到本地分类，再推送修复后的数据
+                        repository.repairCategoryBudgetTargets()
+
+                        // 6. 推送本地变更
                         val pushResult = pushChanges(url, user, pass, cryptoPassword, syncUsername, dispatcher)
 
-                        // 5. 压缩检查
+                        // 7. 压缩检查
                         compactCheck(url, user, pass, cryptoPassword, syncUsername, dispatcher)
 
                         if (pushResult is SyncResult.Error) pushResult else SyncResult.Success
@@ -313,6 +319,24 @@ class SyncManager @Inject constructor(
     }
 
     /**
+     * 分类预算首次上线时，旧客户端可能已经推进了 known_batch_* 游标，
+     * 导致升级后跳过包含 categoryBudgets 的历史批次。重置一次游标，
+     * 由快照或批次的 LWW 合并重新建立本地状态。
+     */
+    private fun migrateCategoryBudgetSyncOnce() {
+        if (prefs.getBoolean(KEY_CATEGORY_BUDGET_SYNC_V1, false)) return
+        val edit = prefs.edit()
+        for (key in prefs.all.keys) {
+            if (key.startsWith("known_batch_")) {
+                edit.putInt(key, 0)
+            }
+        }
+        edit.putInt("last_snapshot_seq", 0)
+        edit.putBoolean(KEY_CATEGORY_BUDGET_SYNC_V1, true)
+        edit.apply()
+    }
+
+    /**
      * 新设备加入已有同步组时，将本地全部数据写入变更日志，确保被 pushChanges 推送
      */
     private suspend fun seedChangeLogFromLocalData() {
@@ -348,14 +372,16 @@ class SyncManager @Inject constructor(
                 )
             } catch (_: Exception) {}
         }
-        // Budget
-        val budget = repository.getBudgetForSync()
-        if (budget != null) {
+        // Budgets
+        val budgets = repository.getAllBudgetsForSync()
+        for (budget in budgets) {
             try {
                 val jsonStr = json.encodeToString(SyncBudget.serializer(), budget.toSync())
                 syncChangeLogDao.appendNext(
                     SyncChangeLog(
-                        seq = 0, entity = "budget", uuid = budget.syncUuid,
+                        seq = 0,
+                        entity = if (budget.categorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY) "budget" else "category_budget",
+                        uuid = budget.syncUuid,
                         operation = "upsert", data = jsonStr,
                         changedAt = budget.updatedAt, deviceId = deviceId
                     )
@@ -388,12 +414,14 @@ class SyncManager @Inject constructor(
             val records = mutableListOf<SyncRecord>()
             val categories = mutableListOf<SyncCategory>()
             val budgets = mutableListOf<SyncBudget>()
+            val categoryBudgets = mutableListOf<SyncBudget>()
             val batchJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
             for (entry in unsynced) {
                 when (entry.entity) {
                     "record" -> records.add(batchJson.decodeFromString<SyncRecord>(entry.data))
                     "category" -> categories.add(batchJson.decodeFromString<SyncCategory>(entry.data))
                     "budget" -> budgets.add(batchJson.decodeFromString<SyncBudget>(entry.data))
+                    "category_budget" -> categoryBudgets.add(batchJson.decodeFromString<SyncBudget>(entry.data))
                 }
             }
 
@@ -402,7 +430,8 @@ class SyncManager @Inject constructor(
                 batchNum = nextBatch,
                 records = records,
                 categories = categories,
-                budgets = budgets
+                budgets = budgets,
+                categoryBudgets = categoryBudgets
             )
 
             val batchJsonStr = batchJson.encodeToString(SyncChangeBatch.serializer(), batch)
@@ -452,6 +481,7 @@ class SyncManager @Inject constructor(
         val pendingRecords = mutableListOf<SyncRecord>()
         val pendingCategories = mutableListOf<SyncCategory>()
         val pendingBudgets = mutableListOf<SyncBudget>()
+        val pendingCategoryBudgets = mutableListOf<SyncBudget>()
         val appliedBatches = mutableMapOf<String, Int>()
         val resetDevices = mutableSetOf<String>()
 
@@ -485,6 +515,7 @@ class SyncManager @Inject constructor(
                         pendingRecords.addAll(snapshot.records)
                         pendingCategories.addAll(snapshot.categories)
                         pendingBudgets.addAll(snapshot.budgets)
+                        pendingCategoryBudgets.addAll(snapshot.categoryBudgets)
                         snapshotApplied = true
                     }
                 }
@@ -534,6 +565,7 @@ class SyncManager @Inject constructor(
                     pendingRecords.addAll(batch.records)
                     pendingCategories.addAll(batch.categories)
                     pendingBudgets.addAll(batch.budgets)
+                    pendingCategoryBudgets.addAll(batch.categoryBudgets)
                     appliedMaxBatch = batchNum
                 } catch (e: Exception) {
                     break
@@ -551,7 +583,12 @@ class SyncManager @Inject constructor(
         val hasRemoteState = snapshotApplied || appliedBatches.isNotEmpty()
         if (hasRemoteState || resetDevices.isNotEmpty()) {
             if (hasRemoteState) {
-                mergePendingChanges(pendingRecords, pendingCategories, pendingBudgets)
+                mergePendingChanges(
+                    pendingRecords,
+                    pendingCategories,
+                    pendingBudgets,
+                    pendingCategoryBudgets
+                )
             }
 
             val edit = prefs.edit()
@@ -591,7 +628,8 @@ class SyncManager @Inject constructor(
     private suspend fun mergePendingChanges(
         remoteRecords: List<SyncRecord>,
         remoteCategories: List<SyncCategory>,
-        remoteBudgets: List<SyncBudget>
+        remoteBudgets: List<SyncBudget>,
+        remoteCategoryBudgets: List<SyncBudget>
     ) {
         val localRecords = repository.getAllRecordsForSync()
         val recordsByUuid = localRecords
@@ -686,25 +724,75 @@ class SyncManager @Inject constructor(
             }
         }
 
-        var effectiveBudget = repository.getBudgetForSync()
-        var budgetToWrite: Budget? = null
-        for (remote in remoteBudgets) {
-            if (effectiveBudget == null || remote.updatedAt > effectiveBudget.updatedAt) {
-                val budget = remote.toBudget().copy(updatedAt = remote.updatedAt)
+        val localBudgets = repository.getAllBudgetsForSync()
+        val budgetsByUuid = localBudgets
+            .filter { it.syncUuid.isNotBlank() }
+            .associateBy { it.syncUuid }
+            .toMutableMap()
+        val budgetsByCategory = localBudgets
+            .associateBy { it.categorySyncUuid.ifBlank { Budget.ALL_EXPENSES_CATEGORY_KEY } }
+            .toMutableMap()
+        val budgetsToWrite = linkedMapOf<String, Budget>()
+
+        for (remote in remoteBudgets + remoteCategoryBudgets) {
+            val rawCategorySyncUuid = remote.categorySyncUuid.ifBlank { Budget.ALL_EXPENSES_CATEGORY_KEY }
+            val targetCategory = if (rawCategorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY) {
+                null
+            } else {
+                categoriesByUuid[rawCategorySyncUuid]
+                    ?: categoriesByKey.values.firstOrNull { category ->
+                        !category.isIncome &&
+                            category.parentName == null &&
+                            category.name == remote.categoryName
+                    }
+            }
+            val categorySyncUuid = targetCategory?.syncUuid ?: rawCategorySyncUuid
+            var local = if (remote.syncUuid.isNotBlank()) budgetsByUuid[remote.syncUuid] else null
+            if (local == null) {
+                local = budgetsByCategory[categorySyncUuid]
+            }
+            if (local == null && categorySyncUuid != rawCategorySyncUuid) {
+                local = budgetsByCategory[rawCategorySyncUuid]
+            }
+            if (local == null && categorySyncUuid != Budget.ALL_EXPENSES_CATEGORY_KEY && remote.categoryName.isNotBlank()) {
+                local = localBudgets.firstOrNull { !it.deleted && it.categoryName == remote.categoryName }
+            }
+
+            if (local == null || remote.updatedAt > local.updatedAt) {
+                val budget = remote.toBudget()
                 val syncUuid = when {
+                    local != null && local.syncUuid.isNotBlank() -> local.syncUuid
                     budget.syncUuid.isNotBlank() -> budget.syncUuid
-                    effectiveBudget != null && effectiveBudget.syncUuid.isNotBlank() -> effectiveBudget.syncUuid
                     else -> UUID.randomUUID().toString()
                 }
-                effectiveBudget = budget.copy(id = 1, syncUuid = syncUuid)
-                budgetToWrite = effectiveBudget
+                val merged = budget.copy(
+                    id = local?.id ?: 0,
+                    syncUuid = syncUuid,
+                    categorySyncUuid = categorySyncUuid,
+                    categoryName = targetCategory?.name
+                        ?: budget.categoryName.ifBlank { local?.categoryName ?: "总预算" },
+                    updatedAt = remote.updatedAt
+                )
+                if (local != null) {
+                    val oldCategoryKey = local.categorySyncUuid.ifBlank { Budget.ALL_EXPENSES_CATEGORY_KEY }
+                    if (budgetsByCategory[oldCategoryKey]?.syncUuid == local.syncUuid) {
+                        budgetsByCategory.remove(oldCategoryKey)
+                    }
+                }
+                if (local != null && local.syncUuid.isNotBlank() && local.syncUuid != syncUuid) {
+                    budgetsByUuid.remove(local.syncUuid)
+                    budgetsToWrite.remove(local.syncUuid)
+                }
+                budgetsByUuid[syncUuid] = merged
+                budgetsByCategory[categorySyncUuid] = merged
+                budgetsToWrite[syncUuid] = merged
             }
         }
 
         repository.applySyncChanges(
             records = recordsToWrite.values.toList(),
             categories = categoriesToWrite.values.toList(),
-            budget = budgetToWrite
+            budgets = budgetsToWrite.values.toList()
         )
     }
 
@@ -728,7 +816,13 @@ class SyncManager @Inject constructor(
             // 1. 构建并上传全量快照（seq 递增）
             val records = repository.getAllRecordsForSync().map { it.toSync() }
             val categories = repository.getAllCategoriesForSync().map { it.toSync() }
-            val budgets = repository.getBudgetForSync()?.let { listOf(it.toSync()) } ?: emptyList()
+            val allBudgets = repository.getAllBudgetsForSync()
+            val budgets = allBudgets
+                .filter { it.categorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY }
+                .map { it.toSync() }
+            val categoryBudgets = allBudgets
+                .filter { it.categorySyncUuid != Budget.ALL_EXPENSES_CATEGORY_KEY }
+                .map { it.toSync() }
 
             val newSeq = (prefs.getInt("last_snapshot_seq", 0)) + 1
             val snapshot = SyncSnapshot(
@@ -736,7 +830,8 @@ class SyncManager @Inject constructor(
                 syncTimestamp = System.currentTimeMillis(),
                 records = records,
                 categories = categories,
-                budgets = budgets
+                budgets = budgets,
+                categoryBudgets = categoryBudgets
             )
             uploadSnapshot(snapshot, cryptoPassword, baseDir, user, pass, newSeq)
 
@@ -937,6 +1032,7 @@ class SyncManager @Inject constructor(
         private const val MAX_BACKUPS = 5
         private const val COMPACTION_THRESHOLD = 200
         private const val KEY_SYNC_DIRTY = "sync_dirty"
+        private const val KEY_CATEGORY_BUDGET_SYNC_V1 = "category_budget_sync_v1"
         private const val SNAPSHOT_PREFIX = "snapshot_"
         private const val SNAPSHOT_SUFFIX = ".json.gz"
     }

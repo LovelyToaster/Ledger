@@ -11,6 +11,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -27,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,6 +70,7 @@ import com.verdantgem.ledger.ui.components.QuickCategoryPicker
 import com.verdantgem.ledger.ui.theme.dimens
 import com.verdantgem.ledger.ui.theme.ledgerColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.text.SimpleDateFormat
@@ -90,6 +94,12 @@ fun DashboardScreen(
     val noteSuggestions by viewModel.noteSuggestions.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
     val dailyAggregates by viewModel.dailyAggregates.collectAsState()
+    val monthlyExpense by viewModel.monthlyExpense.collectAsState()
+    val monthlyIncome by viewModel.monthlyIncome.collectAsState()
+    val monthlySurplus by viewModel.monthlySurplus.collectAsState()
+    val overallBudget by viewModel.overallBudget.collectAsState()
+    val categoryBudgets by viewModel.categoryBudgets.collectAsState()
+    val budgetUsages by viewModel.budgetUsages.collectAsState()
     val d = MaterialTheme.dimens
 
     var isSearchExpanded by remember { mutableStateOf(false) }
@@ -103,6 +113,7 @@ fun DashboardScreen(
     val searchEndTime by viewModel.searchEndTime.collectAsState()
     val selectedSearchCategory by viewModel.selectedSearchCategory.collectAsState()
     var showAdvancedSearch by remember { mutableStateOf(false) }
+    var dashboardEntryKey by remember { mutableStateOf(0) }
 
     // 快速记账弹窗打开时重置账单时间为当前时间
     LaunchedEffect(isSheetOpen) {
@@ -141,6 +152,7 @@ fun DashboardScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                dashboardEntryKey++
                 viewModel.onResume()
             }
         }
@@ -228,15 +240,15 @@ fun DashboardScreen(
                     .padding(padding)
                     .padding(horizontal = 16.dp)
             ) {
-                val monthlyExpense by viewModel.monthlyExpense.collectAsState()
-                val monthlyIncome by viewModel.monthlyIncome.collectAsState()
-                val monthlySurplus by viewModel.monthlySurplus.collectAsState()
-                val budget by viewModel.budget.collectAsState()
-                DashboardCard(
+                BudgetCardPager(
                     expense = monthlyExpense,
                     income = monthlyIncome,
                     surplus = monthlySurplus,
-                    budget = budget,
+                    budget = overallBudget,
+                    categoryBudgets = categoryBudgets,
+                    allCategories = allCategories,
+                    usages = budgetUsages,
+                    resetKey = dashboardEntryKey,
                     onClick = onNavigateToBudget
                 )
                 Spacer(modifier = Modifier.height(d.spacingLg))
@@ -853,8 +865,197 @@ private fun completeQuickInput(text: String, suggestion: String): String {
     return if (amount != null) "$suggestion $amount" else suggestion
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BudgetCardPager(
+    expense: Double,
+    income: Double,
+    surplus: Double,
+    budget: Budget?,
+    categoryBudgets: List<Budget>,
+    allCategories: List<Category>,
+    usages: Map<String, Double>,
+    resetKey: Int,
+    onClick: () -> Unit
+) {
+    val pageCount = if (categoryBudgets.isEmpty()) 1 else 2
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { pageCount })
+    val pagerScope = rememberCoroutineScope()
+    // 两页共用一个紧凑视口，避免第一页因第二页的内容被额外撑高。
+    val pagerHeight = 236.dp
+
+    LaunchedEffect(pageCount) {
+        if (pagerState.currentPage >= pageCount) {
+            pagerState.scrollToPage(0)
+        }
+    }
+    LaunchedEffect(resetKey) {
+        if (pagerState.currentPage != 0) {
+            pagerState.scrollToPage(0)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(pagerHeight)
+                .clip(RectangleShape),
+            contentPadding = PaddingValues(0.dp),
+            pageSpacing = 12.dp,
+            userScrollEnabled = pageCount > 1,
+            key = { it }
+        ) { page ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (page == 0) {
+                    DashboardCard(
+                        modifier = Modifier.fillMaxSize(),
+                        expense = expense,
+                        income = income,
+                        surplus = surplus,
+                        budget = budget,
+                        onClick = onClick
+                    )
+                } else {
+                    CategoryBudgetCard(
+                        categoryBudgets = categoryBudgets,
+                        allCategories = allCategories,
+                        usages = usages,
+                        onClick = onClick
+                    )
+                }
+            }
+        }
+
+        if (pageCount > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(pageCount) { index ->
+                    val selected = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                pagerScope.launch { pagerState.animateScrollToPage(index) }
+                            }
+                            .padding(8.dp)
+                            .background(
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+                                },
+                                shape = CircleShape
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryBudgetCard(
+    categoryBudgets: List<Budget>,
+    allCategories: List<Category>,
+    usages: Map<String, Double>,
+    onClick: () -> Unit
+) {
+    val d = MaterialTheme.dimens
+    val categoryByUuid = remember(allCategories) { allCategories.associateBy { it.syncUuid } }
+    val visibleBudgets = remember(categoryBudgets) { categoryBudgets.take(3) }
+
+    Card(
+        modifier = Modifier.fillMaxSize(),
+        shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Column(modifier = Modifier.padding(d.spacingMd)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("分类预算", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("本月", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(modifier = Modifier.height(d.spacingSm))
+
+                visibleBudgets.forEach { budget ->
+                    val category = categoryByUuid[budget.categorySyncUuid]
+                    val name = category?.name ?: budget.categoryName
+                    val spent = usages[budget.categorySyncUuid] ?: 0.0
+                    val progress = if (budget.monthlyAmount > 0) {
+                        (spent / budget.monthlyAmount).toFloat()
+                    } else 0f
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CategoryIcon(
+                            icon = category?.icon ?: "default_icon",
+                            name = name,
+                            size = 30.dp
+                        )
+                        Spacer(modifier = Modifier.width(d.spacingSm))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    text = "${String.format(Locale.getDefault(), "%.2f", spent)} / ${String.format(Locale.getDefault(), "%.2f", budget.monthlyAmount)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (spent > budget.monthlyAmount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            BudgetProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+
+                if (categoryBudgets.size > visibleBudgets.size) {
+                    Spacer(modifier = Modifier.height(d.spacingXs))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "还有 ${categoryBudgets.size - visibleBudgets.size} 项预算未展示",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                            Text("查看全部 ${categoryBudgets.size} 项")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun DashboardCard(
+    modifier: Modifier = Modifier,
     expense: Double,
     income: Double,
     surplus: Double,
@@ -872,7 +1073,7 @@ fun DashboardCard(
     val animatedSurplus by animateFloatAsState(surplus.toFloat(), tween(500), label = "cardSurplus")
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
@@ -880,7 +1081,7 @@ fun DashboardCard(
             onClick = onClick,
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxSize()
         ) {
             Column(
                 modifier = Modifier.padding(MaterialTheme.dimens.spacingLg)

@@ -39,7 +39,8 @@ object DatabaseModule {
             LedgerDatabase.MIGRATION_10_11,
             LedgerDatabase.MIGRATION_11_12,
             LedgerDatabase.MIGRATION_12_13,
-            LedgerDatabase.MIGRATION_13_14
+            LedgerDatabase.MIGRATION_13_14,
+            LedgerDatabase.MIGRATION_14_15
         ).build()
     }
 

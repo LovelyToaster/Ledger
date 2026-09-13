@@ -20,7 +20,9 @@ data class SyncSnapshot(
     @SerialName("syncTimestamp") val syncTimestamp: Long,
     @SerialName("records") val records: List<SyncRecord>,
     @SerialName("categories") val categories: List<SyncCategory>,
-    @SerialName("budgets") val budgets: List<SyncBudget>
+    @SerialName("budgets") val budgets: List<SyncBudget> = emptyList(),
+    /** 新版分类预算；旧版本只会读取 budgets 中的总预算。 */
+    @SerialName("categoryBudgets") val categoryBudgets: List<SyncBudget> = emptyList()
 )
 
 @Serializable
@@ -55,8 +57,10 @@ data class SyncCategory(
 
 @Serializable
 data class SyncBudget(
-    @SerialName("id") val id: Int = 1,
+    @SerialName("id") val id: Int = 0,
     @SerialName("suuid") val syncUuid: String = "",
+    @SerialName("categorySuuid") val categorySyncUuid: String = "__all_expenses__",
+    @SerialName("categoryName") val categoryName: String = "总预算",
     @SerialName("monthlyAmount") val monthlyAmount: Double,
     @SerialName("updatedAt") val updatedAt: Long,
     @SerialName("deleted") val deleted: Boolean = false
@@ -87,9 +91,21 @@ fun com.verdantgem.ledger.data.model.Category.toSync() = SyncCategory(
 )
 
 fun SyncBudget.toBudget() = com.verdantgem.ledger.data.model.Budget(
-    id = id, syncUuid = syncUuid, monthlyAmount = monthlyAmount, updatedAt = updatedAt, deleted = deleted
+    id = id,
+    syncUuid = syncUuid,
+    categorySyncUuid = categorySyncUuid,
+    categoryName = categoryName,
+    monthlyAmount = monthlyAmount,
+    updatedAt = updatedAt,
+    deleted = deleted
 )
 
 fun com.verdantgem.ledger.data.model.Budget.toSync() = SyncBudget(
-    id = id, syncUuid = syncUuid, monthlyAmount = monthlyAmount, updatedAt = updatedAt, deleted = deleted
+    id = id,
+    syncUuid = syncUuid,
+    categorySyncUuid = categorySyncUuid,
+    categoryName = categoryName,
+    monthlyAmount = monthlyAmount,
+    updatedAt = updatedAt,
+    deleted = deleted
 )

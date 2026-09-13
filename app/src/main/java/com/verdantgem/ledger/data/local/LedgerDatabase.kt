@@ -9,7 +9,7 @@ import com.verdantgem.ledger.data.model.Budget
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.data.model.Record
 
-@Database(entities = [Category::class, Record::class, Budget::class, BrandMapping::class, SyncChangeLog::class], version = 14, exportSchema = false)
+@Database(entities = [Category::class, Record::class, Budget::class, BrandMapping::class, SyncChangeLog::class], version = 15, exportSchema = false)
 abstract class LedgerDatabase : RoomDatabase() {
     abstract fun recordDao(): RecordDao
     abstract fun categoryDao(): CategoryDao
@@ -119,6 +119,45 @@ abstract class LedgerDatabase : RoomDatabase() {
             // 为 sync_change_log.seq 增加 UNIQUE 约束作为并发兜底
             db.execSQL("DROP INDEX IF EXISTS index_sync_change_log_seq")
             db.execSQL("CREATE UNIQUE INDEX index_sync_change_log_seq ON sync_change_log(seq)")
+        }
+
+        val MIGRATION_14_15 = Migration(14, 15) { db ->
+            // 分类预算需要多行记录：旧的单例预算迁移为总预算。
+            // 同时补齐历史分类的同步 UUID，供分类预算跨设备匹配使用。
+            db.execSQL("UPDATE categories SET syncUuid = lower(hex(randomblob(16))) WHERE syncUuid = ''")
+            db.execSQL("""
+                CREATE TABLE budgets_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    syncUuid TEXT NOT NULL,
+                    categorySyncUuid TEXT NOT NULL,
+                    categoryName TEXT NOT NULL,
+                    monthlyAmount REAL NOT NULL,
+                    updatedAt INTEGER NOT NULL,
+                    deleted INTEGER NOT NULL DEFAULT 0
+                )
+            """)
+            db.execSQL("""
+                INSERT INTO budgets_new (
+                    id, syncUuid, categorySyncUuid, categoryName,
+                    monthlyAmount, updatedAt, deleted
+                )
+                SELECT
+                    id,
+                    CASE
+                        WHEN syncUuid = '' THEN lower(hex(randomblob(16)))
+                        ELSE syncUuid
+                    END,
+                    '__all_expenses__',
+                    '总预算',
+                    monthlyAmount,
+                    updatedAt,
+                    deleted
+                FROM budgets
+            """)
+            db.execSQL("DROP TABLE budgets")
+            db.execSQL("ALTER TABLE budgets_new RENAME TO budgets")
+            db.execSQL("CREATE UNIQUE INDEX index_budgets_syncUuid ON budgets(syncUuid)")
+            db.execSQL("CREATE UNIQUE INDEX index_budgets_categorySyncUuid ON budgets(categorySyncUuid)")
         }
     }
 }

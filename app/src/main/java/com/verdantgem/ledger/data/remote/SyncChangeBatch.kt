@@ -13,7 +13,8 @@ data class SyncChangeBatch(
     @SerialName("batchNum") val batchNum: Int,
     @SerialName("records") val records: List<SyncRecord> = emptyList(),
     @SerialName("categories") val categories: List<SyncCategory> = emptyList(),
-    @SerialName("budgets") val budgets: List<SyncBudget> = emptyList()
+    @SerialName("budgets") val budgets: List<SyncBudget> = emptyList(),
+    @SerialName("categoryBudgets") val categoryBudgets: List<SyncBudget> = emptyList()
 )
 
 /**

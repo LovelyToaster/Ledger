@@ -196,8 +196,21 @@ class DashboardViewModel @Inject constructor(
         }
         .cachedIn(viewModelScope)
 
-    val budget: StateFlow<Budget?> = repository.budgetFlow
+    val budgets: StateFlow<List<Budget>> = repository.budgetsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val overallBudget: StateFlow<Budget?> = budgets
+        .map { items -> items.firstOrNull { it.categorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val categoryBudgets: StateFlow<List<Budget>> = budgets
+        .map { items -> items.filter { it.categorySyncUuid != Budget.ALL_EXPENSES_CATEGORY_KEY } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val budgetUsages: StateFlow<Map<String, Double>> = repository
+        .getCategoryBudgetUsageFlow(currentMonthStart(), currentMonthEnd())
+        .map { rows -> rows.associate { it.categorySyncUuid to it.spent } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val monthlyExpense: StateFlow<Double> = combine(_refreshBalance, _refreshTrigger) { bal, _ -> bal }
         .flatMapLatest { repository.getMonthlyExpenseFlow(currentMonthStart(), currentMonthEnd()) }

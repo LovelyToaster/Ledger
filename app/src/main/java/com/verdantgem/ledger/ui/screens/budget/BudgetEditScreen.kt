@@ -1,23 +1,73 @@
 package com.verdantgem.ledger.ui.screens.budget
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.verdantgem.ledger.data.model.Budget
+import com.verdantgem.ledger.data.model.Category
+import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.theme.dimens
 import kotlinx.coroutines.launch
+import java.util.Locale
+
+private data class BudgetEditorTarget(
+    val category: Category?,
+    val budget: Budget?
+)
+
+private fun formatMoney(value: Double): String =
+    String.format(Locale.getDefault(), "%.2f", value)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,60 +75,358 @@ fun BudgetEditScreen(
     onBack: () -> Unit,
     viewModel: BudgetEditViewModel = hiltViewModel()
 ) {
-    val budget by viewModel.budget.collectAsState()
+    val budgets by viewModel.budgets.collectAsState()
+    val categories by viewModel.expenseParentCategories.collectAsState()
+    val usages by viewModel.budgetUsages.collectAsState()
     val monthlyExpense by viewModel.monthlyExpense.collectAsState()
     val scope = rememberCoroutineScope()
     val d = MaterialTheme.dimens
 
-    var inputAmount by remember(budget) { mutableStateOf(if (budget != null) budget!!.monthlyAmount.toString() else "") }
-    var error by remember { mutableStateOf<String?>(null) }
+    val overallBudget = remember(budgets) {
+        budgets.firstOrNull { it.categorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY }
+    }
+    val categoryBudgets = remember(budgets) {
+        budgets.filter { it.categorySyncUuid != Budget.ALL_EXPENSES_CATEGORY_KEY }
+    }
+    val categoryByUuid = remember(categories) { categories.associateBy { it.syncUuid } }
+    val configuredCategoryUuids = remember(categoryBudgets) {
+        categoryBudgets.map { it.categorySyncUuid }.toSet()
+    }
+    val availableCategories = remember(categories, configuredCategoryUuids) {
+        categories.filter { it.syncUuid !in configuredCategoryUuids }
+    }
+
+    var pickerOpen by remember { mutableStateOf(false) }
+    var editorTarget by remember { mutableStateOf<BudgetEditorTarget?>(null) }
+    var deleteTarget by remember { mutableStateOf<Budget?>(null) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("月度预算", fontWeight = FontWeight.Bold) },
+                title = { Text("预算管理", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                     }
-                },
-                windowInsets = WindowInsets.statusBars
+                }
             )
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        }
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize()
-                .padding(horizontal = d.spacingMd),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                horizontal = d.spacingMd,
+                vertical = d.spacingMd
+            ),
+            verticalArrangement = Arrangement.spacedBy(d.spacingMd)
         ) {
-            Spacer(modifier = Modifier.height(48.dp))
-
-            if (budget != null) {
+            item(key = "overall_header") {
                 Text(
-                    text = "当前预算",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.outline
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "\uFFE5${String.format("%.2f", budget!!.monthlyAmount)}",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            } else {
-                Text(
-                    text = "尚未设置月度预算",
+                    text = "总预算",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.outline
+                    fontWeight = FontWeight.Bold
                 )
             }
+            item(key = "overall_card") {
+                OverallBudgetCard(
+                    budget = overallBudget,
+                    spent = monthlyExpense,
+                    onEdit = { editorTarget = BudgetEditorTarget(null, overallBudget) }
+                )
+            }
+            item(key = "category_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "分类预算",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "按一级支出分类",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
+            if (categoryBudgets.isEmpty()) {
+                item(key = "category_empty") {
+                    EmptyCategoryBudgetCard(onAdd = { pickerOpen = true })
+                }
+            } else {
+                items(categoryBudgets, key = { it.syncUuid }) { budget ->
+                    val category = categoryByUuid[budget.categorySyncUuid]
+                    CategoryBudgetManagementCard(
+                        budget = budget,
+                        category = category,
+                        spent = usages[budget.categorySyncUuid] ?: 0.0,
+                        onEdit = {
+                            editorTarget = BudgetEditorTarget(category, budget)
+                        },
+                        onDelete = { deleteTarget = budget }
+                    )
+                }
+                item(key = "category_add") {
+                    OutlinedButton(
+                        onClick = { pickerOpen = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(d.radiusMd)
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(d.spacingSm))
+                        Text("添加分类预算")
+                    }
+                }
+            }
+        }
+    }
 
-            Spacer(modifier = Modifier.height(32.dp))
+    if (pickerOpen) {
+        CategoryBudgetPickerDialog(
+            categories = availableCategories,
+            onDismiss = { pickerOpen = false },
+            onSelect = { category ->
+                pickerOpen = false
+                editorTarget = BudgetEditorTarget(category, null)
+            }
+        )
+    }
 
+    editorTarget?.let { target ->
+        BudgetAmountDialog(
+            target = target,
+            onDismiss = { editorTarget = null },
+            onSave = { amount ->
+                scope.launch {
+                    if (target.category == null) {
+                        viewModel.saveOverallBudget(amount).join()
+                    } else {
+                        viewModel.saveCategoryBudget(target.category, amount).join()
+                    }
+                    editorTarget = null
+                }
+            }
+        )
+    }
+
+    deleteTarget?.let { budget ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("删除分类预算？") },
+            text = { Text("删除后不会删除账单记录，只会停止统计该分类预算。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            viewModel.clearBudget(budget).join()
+                            deleteTarget = null
+                        }
+                    }
+                ) { Text("删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("取消") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun OverallBudgetCard(
+    budget: Budget?,
+    spent: Double,
+    onEdit: () -> Unit
+) {
+    val d = MaterialTheme.dimens
+    val amount = budget?.monthlyAmount ?: 0.0
+    val progress = if (amount > 0) (spent / amount).toFloat().coerceIn(0f, 1f) else 0f
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(d.radiusLg),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+    ) {
+        Column(modifier = Modifier.padding(d.spacingMd)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(d.spacingSm))
+                    Text("全部支出", fontWeight = FontWeight.SemiBold)
+                }
+                TextButton(onClick = onEdit) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(if (budget == null) "设置" else "编辑")
+                }
+            }
+            if (budget == null) {
+                Text("尚未设置总预算", color = MaterialTheme.colorScheme.outline)
+            } else {
+                Text("¥${formatMoney(budget.monthlyAmount)} / 月", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(d.spacingSm))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+                    color = if (spent > amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+                Spacer(modifier = Modifier.height(d.spacingSm))
+                Text(
+                    text = if (spent <= amount) {
+                        "本月已支出 ¥${formatMoney(spent)} · 剩余 ¥${formatMoney(amount - spent)}"
+                    } else {
+                        "本月已支出 ¥${formatMoney(spent)} · 超支 ¥${formatMoney(spent - amount)}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (spent > amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyCategoryBudgetCard(onAdd: () -> Unit) {
+    val d = MaterialTheme.dimens
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(d.radiusLg),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(d.spacingLg),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(Icons.Filled.Category, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+            Spacer(modifier = Modifier.height(d.spacingSm))
+            Text("还没有分类预算", color = MaterialTheme.colorScheme.outline)
+            Spacer(modifier = Modifier.height(d.spacingSm))
+            Button(onClick = onAdd, shape = RoundedCornerShape(d.radiusMd)) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(d.spacingSm))
+                Text("添加分类预算")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryBudgetManagementCard(
+    budget: Budget,
+    category: Category?,
+    spent: Double,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val d = MaterialTheme.dimens
+    val amount = budget.monthlyAmount
+    val progress = (spent / amount).toFloat().coerceIn(0f, 1f)
+    val categoryName = category?.name ?: budget.categoryName
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(d.radiusLg)
+    ) {
+        Column(modifier = Modifier.padding(d.spacingMd)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CategoryIcon(
+                    icon = category?.icon ?: "default_icon",
+                    name = categoryName,
+                    size = 40.dp
+                )
+                Spacer(modifier = Modifier.width(d.spacingSm))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(categoryName, fontWeight = FontWeight.SemiBold)
+                    Text("¥${formatMoney(amount)} / 月", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Filled.Edit, contentDescription = "编辑 $categoryName")
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Filled.Delete, contentDescription = "删除 $categoryName", tint = MaterialTheme.colorScheme.error)
+                }
+            }
+            Spacer(modifier = Modifier.height(d.spacingSm))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+                color = if (spent > amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+            Spacer(modifier = Modifier.height(d.spacingXs))
+            Text(
+                text = if (spent <= amount) {
+                    "已用 ${formatMoney(spent)} · 剩余 ${formatMoney(amount - spent)}"
+                } else {
+                    "已用 ${formatMoney(spent)} · 超支 ${formatMoney(spent - amount)}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (spent > amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryBudgetPickerDialog(
+    categories: List<Category>,
+    onDismiss: () -> Unit,
+    onSelect: (Category) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("选择支出分类") },
+        text = {
+            if (categories.isEmpty()) {
+                Text("所有一级支出分类都已设置预算。", color = MaterialTheme.colorScheme.outline)
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    categories.forEach { category ->
+                        ListItem(
+                            headlineContent = { Text(category.name) },
+                            leadingContent = {
+                                CategoryIcon(icon = category.icon, name = category.name, size = 36.dp)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(category) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
+}
+
+@Composable
+private fun BudgetAmountDialog(
+    target: BudgetEditorTarget,
+    onDismiss: () -> Unit,
+    onSave: (Double) -> Unit
+) {
+    var inputAmount by remember(target) {
+        mutableStateOf(target.budget?.monthlyAmount?.let(::formatMoney) ?: "")
+    }
+    var error by remember(target) { mutableStateOf<String?>(null) }
+    val title = target.category?.name ?: "总预算"
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (target.budget == null) "设置$title" else "编辑$title") },
+        text = {
             OutlinedTextField(
                 value = inputAmount,
                 onValueChange = {
@@ -87,71 +435,26 @@ fun BudgetEditScreen(
                         error = null
                     }
                 },
-                label = { Text("预算金额") },
-                prefix = { Text("\uFFE5") },
+                label = { Text("月预算金额") },
+                prefix = { Text("¥") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
                 isError = error != null,
-                supportingText = error?.let { { Text(it) } }
+                supportingText = error?.let { message -> { Text(message) } }
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "本月已支出 \uFFE5${String.format("%.2f", monthlyExpense)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.outline
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Button(
+        },
+        confirmButton = {
+            TextButton(
                 onClick = {
                     val amount = inputAmount.toDoubleOrNull()
                     if (amount == null || amount <= 0) {
-                        error = "请输入有效的预算金额"
+                        error = "请输入大于 0 的预算金额"
                     } else {
-                        scope.launch {
-                            viewModel.saveBudget(amount)
-                            onBack()
-                        }
+                        onSave(amount)
                     }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                enabled = inputAmount.isNotBlank()
-            ) {
-                Text(
-                    text = if (budget != null) "更新预算" else "设置预算",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            if (budget != null) {
-                Spacer(modifier = Modifier.height(16.dp))
-                OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            viewModel.clearBudget()
-                            onBack()
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text("清除预算", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
-            }
-        }
-    }
+            ) { Text("保存") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
 }

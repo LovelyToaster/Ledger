@@ -7,6 +7,7 @@ import androidx.paging.PagingData
 import androidx.room.withTransaction
 import com.verdantgem.ledger.data.local.BrandMappingDao
 import com.verdantgem.ledger.data.local.BudgetDao
+import com.verdantgem.ledger.data.local.BudgetUsageRow
 import com.verdantgem.ledger.data.local.CategoryDao
 import com.verdantgem.ledger.data.local.LedgerDatabase
 import com.verdantgem.ledger.data.local.RecordDao
@@ -114,7 +115,13 @@ class LedgerRepository @Inject constructor(
                 syncBudget
             )
             syncChangeLogDao.appendNext(
-                buildLogEntry("budget", budget.syncUuid, operation, jsonStr, budget.updatedAt)
+                buildLogEntry(
+                    if (budget.categorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY) "budget" else "category_budget",
+                    budget.syncUuid,
+                    operation,
+                    jsonStr,
+                    budget.updatedAt
+                )
             )
         } catch (e: Exception) {
             // 日志写入失败不阻断业务操作
@@ -238,10 +245,20 @@ class LedgerRepository @Inject constructor(
 
     suspend fun softDeleteCategory(category: Category) {
         val entity = categoryDao.getCategoryById(category.id)
+        val now = System.currentTimeMillis()
         if (entity != null) {
-            logCategoryChange(entity.copy(deleted = true, updatedAt = System.currentTimeMillis()), "delete")
+            logCategoryChange(entity.copy(deleted = true, updatedAt = now), "delete")
+            if (entity.syncUuid.isNotBlank()) {
+                budgetDao.getBudgetByCategorySyncUuid(entity.syncUuid)?.let { budget ->
+                    if (!budget.deleted) {
+                        val deletedBudget = budget.copy(deleted = true, updatedAt = now)
+                        logBudgetChange(deletedBudget, "delete")
+                        budgetDao.softDeleteBudget(budget.id, now)
+                    }
+                }
+            }
         }
-        categoryDao.softDeleteCategory(category.id)
+        categoryDao.softDeleteCategory(category.id, now)
         changeNotifier.notifyChange()
     }
 
@@ -254,7 +271,10 @@ class LedgerRepository @Inject constructor(
         changeNotifier.notifyChange()
     }
 
-    val budgetFlow: Flow<Budget?> = budgetDao.getBudgetFlow()
+    val budgetsFlow: Flow<List<Budget>> = budgetDao.getBudgetsFlow()
+
+    fun getCategoryBudgetUsageFlow(start: Long, end: Long): Flow<List<BudgetUsageRow>> =
+        budgetDao.getCategoryBudgetUsageFlow(start, end)
 
     fun getMonthlyExpenseFlow(start: Long, end: Long): Flow<Double> =
         recordDao.getMonthlyExpenseFlow(start, end)
@@ -298,22 +318,52 @@ class LedgerRepository @Inject constructor(
         changeNotifier.notifyChange()
     }
 
-    suspend fun saveBudget(amount: Double) {
-        budgetDao.upsertBudget(Budget(monthlyAmount = amount))
-        val budget = budgetDao.getBudgetForSync()
-        if (budget != null) {
-            logBudgetChange(budget, "upsert")
-        }
+    suspend fun saveOverallBudget(amount: Double) {
+        saveBudgetInternal(
+            category = null,
+            amount = amount
+        )
+    }
+
+    suspend fun saveCategoryBudget(category: Category, amount: Double) {
+        require(!category.isIncome && category.parentName == null) { "分类预算只能设置在一级支出分类上" }
+        require(category.syncUuid.isNotBlank()) { "分类缺少同步标识" }
+        saveBudgetInternal(category, amount)
+    }
+
+    private suspend fun saveBudgetInternal(category: Category?, amount: Double) {
+        require(amount > 0) { "预算金额必须大于 0" }
+        val categorySyncUuid = category?.syncUuid ?: Budget.ALL_EXPENSES_CATEGORY_KEY
+        val categoryName = category?.name ?: "总预算"
+        val existing = budgetDao.getBudgetByCategorySyncUuid(categorySyncUuid)
+        val budget = Budget(
+            id = existing?.id ?: 0,
+            syncUuid = existing?.syncUuid ?: UUID.randomUUID().toString(),
+            categorySyncUuid = categorySyncUuid,
+            categoryName = categoryName,
+            monthlyAmount = amount,
+            updatedAt = System.currentTimeMillis(),
+            deleted = false
+        )
+        budgetDao.upsertBudget(budget)
+        logBudgetChange(budget, "upsert")
         changeNotifier.notifyChange()
     }
 
-    suspend fun clearBudget() {
-        val budget = budgetDao.getBudgetForSync()
-        if (budget != null) {
-            logBudgetChange(budget.copy(deleted = true, updatedAt = System.currentTimeMillis()), "delete")
-        }
-        budgetDao.softDeleteBudget()
+    /** 兼容旧调用方，默认保存总预算。 */
+    suspend fun saveBudget(amount: Double) = saveOverallBudget(amount)
+
+    suspend fun clearBudget(budget: Budget) {
+        val current = budgetDao.getBudgetBySyncUuid(budget.syncUuid) ?: budget
+        val deletedBudget = current.copy(deleted = true, updatedAt = System.currentTimeMillis())
+        logBudgetChange(deletedBudget, "delete")
+        budgetDao.softDeleteBudget(current.id, deletedBudget.updatedAt)
         changeNotifier.notifyChange()
+    }
+
+    /** 兼容旧调用方，清除总预算。 */
+    suspend fun clearBudget() {
+        budgetDao.getBudgetByCategorySyncUuid(Budget.ALL_EXPENSES_CATEGORY_KEY)?.let { clearBudget(it) }
     }
 
     suspend fun getAllCategoriesList(): List<Category> = categoryDao.getAllCategoriesList()
@@ -534,6 +584,14 @@ class LedgerRepository @Inject constructor(
     }
 
     suspend fun resetToDefaultCategories() {
+        val now = System.currentTimeMillis()
+        getAllBudgetsForSync()
+            .filter { it.categorySyncUuid != Budget.ALL_EXPENSES_CATEGORY_KEY && !it.deleted }
+            .forEach { budget ->
+                val deletedBudget = budget.copy(deleted = true, updatedAt = now)
+                logBudgetChange(deletedBudget, "delete")
+                budgetDao.softDeleteBudget(budget.id, now)
+            }
         categoryDao.deleteAll()
         categoryDao.insertCategories(DefaultCategories.getAll())
         brandMappingDao.deleteAll()
@@ -543,8 +601,53 @@ class LedgerRepository @Inject constructor(
 
     suspend fun getAllRecordsForSync(): List<Record> = recordDao.getAllRecordsForSync()
     suspend fun getAllCategoriesForSync(): List<Category> = categoryDao.getAllCategoriesForSync()
-    suspend fun getBudgetForSync(): Budget? = budgetDao.getBudgetForSync()
+    /** 兼容旧同步调用方，只返回总预算；新同步应使用 getAllBudgetsForSync。 */
+    suspend fun getBudgetForSync(): Budget? =
+        budgetDao.getBudgetByCategorySyncUuid(Budget.ALL_EXPENSES_CATEGORY_KEY)
+    suspend fun getAllBudgetsForSync(): List<Budget> = budgetDao.getAllBudgetsForSync()
     suspend fun getDeletedRecords(): List<Record> = recordDao.getDeletedRecords()
+
+    /**
+     * 修复历史同步中因设备分类 UUID 不同而产生的孤立分类预算。
+     * 分类预算的业务归属是一级支出分类名称，UUID 只负责跨设备稳定关联；
+     * 如果本地已经存在同名分类，则将预算重新绑定到本地分类 UUID。
+     */
+    suspend fun repairCategoryBudgetTargets(): Int {
+        val categories = categoryDao.getAllCategoriesList()
+        val categoriesByUuid = categories.associateBy { it.syncUuid }
+        val categoriesByName = categories
+            .filter { !it.isIncome && it.parentName == null }
+            .associateBy { it.name }
+        val budgets = getAllBudgetsForSync()
+        val now = System.currentTimeMillis()
+        val repairs = budgets.mapNotNull { budget ->
+            if (budget.deleted || budget.categorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY) {
+                return@mapNotNull null
+            }
+            val category = categoriesByUuid[budget.categorySyncUuid]
+                ?: categoriesByName[budget.categoryName]
+                ?: return@mapNotNull null
+            if (budget.categorySyncUuid == category.syncUuid && budget.categoryName == category.name) {
+                null
+            } else {
+                budget.copy(
+                    categorySyncUuid = category.syncUuid,
+                    categoryName = category.name,
+                    updatedAt = now
+                )
+            }
+        }
+        if (repairs.isEmpty()) return 0
+
+        database.withTransaction {
+            repairs.forEach { budget ->
+                budgetDao.upsertBudget(budget)
+                logBudgetChange(budget, "upsert")
+            }
+        }
+        changeNotifier.notifyChange()
+        return repairs.size
+    }
 
     /**
      * 将一次拉取中解析出的所有变更在同一个 Room 事务内批量落库。
@@ -553,9 +656,9 @@ class LedgerRepository @Inject constructor(
     suspend fun applySyncChanges(
         records: List<Record>,
         categories: List<Category>,
-        budget: Budget?
+        budgets: List<Budget>
     ) {
-        if (records.isEmpty() && categories.isEmpty() && budget == null) return
+        if (records.isEmpty() && categories.isEmpty() && budgets.isEmpty()) return
 
         database.withTransaction {
             if (records.isNotEmpty()) {
@@ -564,8 +667,8 @@ class LedgerRepository @Inject constructor(
             if (categories.isNotEmpty()) {
                 categoryDao.upsertCategories(categories)
             }
-            if (budget != null) {
-                budgetDao.upsertBudget(budget)
+            if (budgets.isNotEmpty()) {
+                budgets.forEach { budgetDao.upsertBudget(it) }
             }
         }
     }
@@ -614,16 +717,20 @@ class LedgerRepository @Inject constructor(
     suspend fun upsertBudgetForSync(budget: Budget) {
         val effectiveSyncUuid = budget.syncUuid.ifBlank { java.util.UUID.randomUUID().toString() }
         val existing = budgetDao.getBudgetBySyncUuid(effectiveSyncUuid)
-        if (existing != null) {
-            budgetDao.upsertBudget(budget.copy(id = existing.id, syncUuid = effectiveSyncUuid))
-        } else {
-            budgetDao.upsertBudget(budget.copy(id = 1, syncUuid = effectiveSyncUuid))
-        }
+            ?: budgetDao.getBudgetByCategorySyncUuid(budget.categorySyncUuid)
+        budgetDao.upsertBudget(
+            budget.copy(
+                id = existing?.id ?: 0,
+                syncUuid = effectiveSyncUuid,
+                categorySyncUuid = budget.categorySyncUuid.ifBlank { Budget.ALL_EXPENSES_CATEGORY_KEY },
+                categoryName = budget.categoryName.ifBlank { "总预算" }
+            )
+        )
     }
 
     suspend fun purgeDeletedRecords() {
         recordDao.purgeDeletedRecords()
         categoryDao.purgeDeletedCategories()
-        budgetDao.purgeDeletedBudgets()
+        budgetDao.purgeDeletedBudgets(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000)
     }
 }
