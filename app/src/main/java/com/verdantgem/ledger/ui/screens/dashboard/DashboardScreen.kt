@@ -907,24 +907,23 @@ private fun BudgetCardPager(
             userScrollEnabled = pageCount > 1,
             key = { it }
         ) { page ->
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (page == 0) {
-                    DashboardCard(
-                        modifier = Modifier.fillMaxSize(),
-                        expense = expense,
-                        income = income,
-                        surplus = surplus,
-                        budget = budget,
-                        onClick = onClick
-                    )
-                } else {
-                    CategoryBudgetCard(
-                        categoryBudgets = categoryBudgets,
-                        allCategories = allCategories,
-                        usages = usages,
-                        onClick = onClick
-                    )
-                }
+            if (page == 0) {
+                DashboardCard(
+                    modifier = Modifier.padding(4.dp),
+                    expense = expense,
+                    income = income,
+                    surplus = surplus,
+                    budget = budget,
+                    onClick = onClick
+                )
+            } else {
+                CategoryBudgetCard(
+                    modifier = Modifier.padding(4.dp),
+                    categoryBudgets = categoryBudgets,
+                    allCategories = allCategories,
+                    usages = usages,
+                    onClick = onClick
+                )
             }
         }
 
@@ -963,6 +962,7 @@ private fun BudgetCardPager(
 
 @Composable
 private fun CategoryBudgetCard(
+    modifier: Modifier = Modifier,
     categoryBudgets: List<Budget>,
     allCategories: List<Category>,
     usages: Map<String, Double>,
@@ -973,17 +973,12 @@ private fun CategoryBudgetCard(
     val visibleBudgets = remember(categoryBudgets) { categoryBudgets.take(3) }
 
     Card(
-        modifier = Modifier.fillMaxSize(),
+        onClick = onClick,
+        modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(24.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Surface(
-            onClick = onClick,
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Column(modifier = Modifier.padding(d.spacingMd)) {
+        Column(modifier = Modifier.padding(d.spacingMd)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1048,7 +1043,6 @@ private fun CategoryBudgetCard(
                         }
                     }
                 }
-            }
         }
     }
 }
@@ -1073,19 +1067,14 @@ fun DashboardCard(
     val animatedSurplus by animateFloatAsState(surplus.toFloat(), tween(500), label = "cardSurplus")
 
     Card(
-        modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
+        modifier = modifier.fillMaxSize(),
         shape = RoundedCornerShape(24.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Surface(
-            onClick = onClick,
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxSize()
+        Column(
+            modifier = Modifier.padding(MaterialTheme.dimens.spacingLg)
         ) {
-            Column(
-                modifier = Modifier.padding(MaterialTheme.dimens.spacingLg)
-            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1210,7 +1199,6 @@ fun DashboardCard(
                         )
                     }
                 }
-            }
         }
     }
 }
