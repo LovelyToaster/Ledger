@@ -1,5 +1,15 @@
 package com.verdantgem.ledger.ui.screens.record
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,7 +21,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,7 +130,6 @@ class RecordDetailViewModel @Inject constructor(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordDetailScreen(
     recordId: Long,
@@ -160,10 +171,7 @@ fun RecordDetailScreen(
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                    )
+                    cornerRadius = 24.dp,
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
                         // 类别
@@ -184,7 +192,7 @@ fun RecordDetailScreen(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
-                                    Text(text = "类别", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+                                    Text(text = "类别", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = displayName,
@@ -201,7 +209,7 @@ fun RecordDetailScreen(
                                     Icons.Default.Edit,
                                     contentDescription = "修改类别",
                                     modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = LedgerUiTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -217,7 +225,7 @@ fun RecordDetailScreen(
                                 icon = Icons.Default.ShoppingCart,
                                 label = "金额",
                                 value = "${if (isIncome) "+ " else "- "}\uFFE5${String.format("%.2f", currentRecord.amount)}",
-                                valueColor = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                valueColor = if (isIncome) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.error,
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(
@@ -228,7 +236,7 @@ fun RecordDetailScreen(
                                     Icons.Default.Edit,
                                     contentDescription = "修改金额",
                                     modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = LedgerUiTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -253,7 +261,7 @@ fun RecordDetailScreen(
                                     Icons.Default.Edit,
                                     contentDescription = "修改账单时间",
                                     modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = LedgerUiTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -262,7 +270,7 @@ fun RecordDetailScreen(
                             icon = Icons.Default.CalendarToday,
                             label = "记录时间",
                             value = formatDateTime(currentRecord.createdAt),
-                            iconTint = MaterialTheme.colorScheme.outline
+                            iconTint = LedgerUiTheme.colorScheme.outline
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 0.5.dp)
                         DetailItem(
@@ -289,7 +297,7 @@ fun RecordDetailScreen(
                                     Icons.Default.Edit,
                                     contentDescription = "修改备注",
                                     modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = LedgerUiTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -413,7 +421,7 @@ fun DetailItem(
     icon: ImageVector,
     label: String,
     value: String,
-    iconTint: Color = MaterialTheme.colorScheme.primary,
+    iconTint: Color = LedgerUiTheme.colorScheme.primary,
     valueColor: Color = Color.Unspecified,
     modifier: Modifier = Modifier
 ) {
@@ -429,7 +437,7 @@ fun DetailItem(
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column {
-            Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+            Text(text = label, style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,

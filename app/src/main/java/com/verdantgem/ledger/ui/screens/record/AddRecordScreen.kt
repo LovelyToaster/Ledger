@@ -1,5 +1,8 @@
 package com.verdantgem.ledger.ui.screens.record
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
 import android.content.pm.PackageManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -21,7 +24,13 @@ import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixVerticalDivider as VerticalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +67,6 @@ import com.verdantgem.ledger.ui.theme.WindowWidth
 import com.verdantgem.ledger.ui.theme.dimens
 import com.verdantgem.ledger.ui.theme.windowSize
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddRecordScreen(
     onBack: () -> Unit,
@@ -181,7 +189,7 @@ fun AddRecordScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(LedgerUiTheme.colorScheme.surface)
             .padding(bottom = imeBottomDp)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -227,7 +235,7 @@ fun AddRecordScreen(
                 ) {
                     if (parentCategories.isEmpty()) {
                         Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                            Text("暂无类别，点击右上角编辑", color = MaterialTheme.colorScheme.outline, fontSize = 14.sp)
+                            Text("暂无类别，点击右上角编辑", color = LedgerUiTheme.colorScheme.outline, fontSize = 14.sp)
                         }
                     } else {
                         Column(
@@ -282,7 +290,7 @@ fun AddRecordScreen(
                                             .fillMaxWidth()
                                             .padding(top = 4.dp)
                                             .background(
-                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
+                                                LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
                                                 RoundedCornerShape(16.dp)
                                             )
                                             .padding(vertical = 12.dp),
@@ -333,7 +341,7 @@ fun AddRecordScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                             RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
                         )
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -344,7 +352,7 @@ fun AddRecordScreen(
                             Icons.Default.CalendarToday,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = LedgerUiTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     TextField(
@@ -352,12 +360,6 @@ fun AddRecordScreen(
                         onValueChange = { noteFieldValue = it },
                         placeholder = { Text("备注", fontSize = 14.sp) },
                         modifier = Modifier.weight(1f),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
                         singleLine = true
                     )
                     VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 6.dp))
@@ -365,7 +367,7 @@ fun AddRecordScreen(
                         text = amount,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = LedgerUiTheme.colorScheme.primary,
                         modifier = Modifier.widthIn(min = 80.dp),
                         textAlign = TextAlign.End,
                         maxLines = 1
@@ -384,7 +386,7 @@ fun AddRecordScreen(
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
                     shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = LedgerUiTheme.colorScheme.surface,
                     modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
                 ) {
                     Column {
@@ -410,7 +412,7 @@ fun AddRecordScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(navBarDp)
-                                    .background(MaterialTheme.colorScheme.surface)
+                                    .background(LedgerUiTheme.colorScheme.surface)
                             )
                         }
                     }
@@ -431,17 +433,17 @@ fun AddRecordScreen(
 @Composable
 fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit, icon: String = "default_icon") {
     val itemBackground by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
+        targetValue = if (isSelected) LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
         animationSpec = tween(150),
         label = "catItemBg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (isSelected) LedgerUiTheme.colorScheme.onPrimary else LedgerUiTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(150),
         label = "catIconTint"
     )
     val iconContainer by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        targetValue = if (isSelected) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.surfaceVariant,
         animationSpec = tween(150),
         label = "catIconContainer"
     )
@@ -465,7 +467,7 @@ fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit, icon: 
             label,
             fontSize = 11.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            color = if (isSelected) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.onSurface
         )
     }
 }
@@ -486,7 +488,7 @@ fun CompactNumberKeyboard(
         modifier = Modifier
             .fillMaxWidth()
             .height(260.dp)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(LedgerUiTheme.colorScheme.surface)
             .padding(start = 8.dp, end = 8.dp, bottom = 12.dp, top = 4.dp)
     ) {
         Column(modifier = Modifier.weight(3f)) {
@@ -513,13 +515,13 @@ fun CompactNumberKeyboard(
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
+                            listOf(LedgerUiTheme.colorScheme.primary, LedgerUiTheme.colorScheme.primary.copy(alpha = 0.8f))
                         )
                     )
                     .clickable { onDoneClick() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Check, contentDescription = "确定", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(32.dp))
+                Icon(Icons.Default.Check, contentDescription = "确定", tint = LedgerUiTheme.colorScheme.onPrimary, modifier = Modifier.size(32.dp))
             }
         }
     }
@@ -530,7 +532,7 @@ fun KeyButton(text: String?, modifier: Modifier, icon: ImageVector? = null, onCl
     Surface(
         modifier = modifier.padding(6.dp),
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
         onClick = onClick,
         tonalElevation = 1.dp
     ) {
