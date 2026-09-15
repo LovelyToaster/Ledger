@@ -1,5 +1,13 @@
 package com.verdantgem.ledger.ui.screens.statistics
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRow as TabRow
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -9,7 +17,9 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +51,6 @@ import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.SegmentedToggle
 import com.verdantgem.ledger.ui.theme.dimens
-import com.verdantgem.ledger.ui.theme.ledgerColors
 import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.*
@@ -60,7 +69,7 @@ fun MonthPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = LedgerUiTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
             Column(
@@ -98,14 +107,14 @@ fun MonthPickerDialog(
                             Surface(
                                 onClick = { selectedMonth = index },
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (index == selectedMonth) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (index == selectedMonth) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.size(width = 72.dp, height = 40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         text = month,
                                         fontWeight = if (index == selectedMonth) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (index == selectedMonth) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (index == selectedMonth) LedgerUiTheme.colorScheme.onPrimary else LedgerUiTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -137,7 +146,7 @@ fun YearPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = LedgerUiTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
             Column(
@@ -235,7 +244,6 @@ private fun computeStatsTimeRange(mode: StatsMode, date: Calendar): Pair<Long, L
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatisticsScreen(
     viewModel: StatisticsViewModel = hiltViewModel(),
@@ -296,26 +304,13 @@ fun StatisticsScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TabRow(
+                tabs = listOf("日常", "月", "年"),
                 selectedTabIndex = mode.ordinal,
-                containerColor = Color.Transparent,
-                divider = {}
-            ) {
-                StatsMode.entries.forEach { m ->
-                    Tab(
-                        selected = mode == m,
-                        onClick = { viewModel.setMode(m) },
-                        text = {
-                            Text(
-                                when (m) {
-                                    StatsMode.RECENT -> "日常"
-                                    StatsMode.MONTH -> "月"
-                                    StatsMode.YEAR -> "年"
-                                }
-                            )
-                        }
-                    )
-                }
-            }
+                onTabSelected = { index ->
+                    viewModel.setMode(StatsMode.entries[index])
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             Spacer(modifier = Modifier.height(d.spacingMd))
 
@@ -325,7 +320,7 @@ fun StatisticsScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             ) {
                 Row(
                     modifier = Modifier
@@ -338,36 +333,36 @@ fun StatisticsScreen(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("收入", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+                        Text("收入", style = MaterialTheme.typography.bodyMedium, color = LedgerUiTheme.colorScheme.outline)
                         Text(
                             text = "¥${String.format("%.2f", totalIncome)}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.ledgerColors.income
+                            color = LedgerUiTheme.ledgerColors.income
                         )
                     }
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("支出", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+                        Text("支出", style = MaterialTheme.typography.bodyMedium, color = LedgerUiTheme.colorScheme.outline)
                         Text(
                             text = "¥${String.format("%.2f", totalExpense)}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.ledgerColors.expense
+                            color = LedgerUiTheme.ledgerColors.expense
                         )
                     }
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("结余", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+                        Text("结余", style = MaterialTheme.typography.bodyMedium, color = LedgerUiTheme.colorScheme.outline)
                         Text(
                             text = "¥${String.format("%.2f", totalSurplus)}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (totalSurplus >= 0) MaterialTheme.ledgerColors.income else MaterialTheme.ledgerColors.expense
+                            color = if (totalSurplus >= 0) LedgerUiTheme.ledgerColors.income else LedgerUiTheme.ledgerColors.expense
                         )
                     }
                 }
@@ -460,9 +455,9 @@ fun CategoryRankingList(
     onCategoryClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val expenseColor = MaterialTheme.ledgerColors.expense
-    val incomeColor = MaterialTheme.ledgerColors.income
-    val newColor = MaterialTheme.ledgerColors.newItem
+    val expenseColor = LedgerUiTheme.ledgerColors.expense
+    val incomeColor = LedgerUiTheme.ledgerColors.income
+    val newColor = LedgerUiTheme.ledgerColors.newItem
     val amountColor = if (isIncome) incomeColor else expenseColor
     val amountPrefix = if (isIncome) "+" else "-"
 
@@ -471,8 +466,8 @@ fun CategoryRankingList(
             modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("类别", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
-            Text("金额", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+            Text("类别", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
+            Text("金额", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
         }
 
         ranking.forEach { item ->
@@ -505,7 +500,7 @@ fun CategoryRankingList(
                     Text(
                         text = String.format("%.2f%%", item.percentage * 100),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = LedgerUiTheme.colorScheme.outline
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -519,8 +514,8 @@ fun CategoryRankingList(
                 LinearProgressIndicator(
                     progress = { item.percentage },
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    color = LedgerUiTheme.colorScheme.primary,
+                    trackColor = LedgerUiTheme.colorScheme.surfaceVariant
                 )
                 if (comparison != null) {
                     Row(
@@ -539,7 +534,7 @@ fun CategoryRankingList(
                             }
                             // 持平（无变化）
                             if (comparison.changeAmount == 0f) {
-                                Text(text = "持平", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                Text(text = "持平", style = MaterialTheme.typography.bodySmall, color = LedgerUiTheme.colorScheme.outline)
                                 return@Label
                             }
                             val arrow = if (comparison.changeAmount > 0f) "↑" else "↓"
@@ -586,14 +581,14 @@ fun CategoryRankingList(
                     Surface(
                         onClick = { viewModel.toggleDetail() },
                         shape = RoundedCornerShape(14.dp),
-                        color = if (showDetail) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (showDetail) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.height(28.dp)
                     ) {
                         Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 "详细",
                                 fontSize = 11.sp,
-                                color = if (showDetail) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (showDetail) LedgerUiTheme.colorScheme.onPrimary else LedgerUiTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = if (showDetail) FontWeight.Bold else FontWeight.Normal
                             )
                         }
@@ -651,9 +646,9 @@ fun SimpleBarChart(data: List<Float>, labels: List<String>, isIncome: Boolean, m
         )
     }
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-    val textColor = MaterialTheme.colorScheme.outline.toArgb()
+    val primaryColor = LedgerUiTheme.colorScheme.primary
+    val outlineColor = LedgerUiTheme.colorScheme.outline.copy(alpha = 0.5f)
+    val textColor = LedgerUiTheme.colorScheme.outline.toArgb()
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val chartHeight = (maxWidth * 0.7f).coerceIn(200.dp, 400.dp)
@@ -789,7 +784,7 @@ fun SimpleBarChart(data: List<Float>, labels: List<String>, isIncome: Boolean, m
                             .padding(top = 4.dp),
                         shape = RoundedCornerShape(8.dp),
                         shadowElevation = 4.dp,
-                        color = MaterialTheme.colorScheme.inverseSurface,
+                        color = LedgerUiTheme.colorScheme.inverseSurface,
                         tonalElevation = 2.dp
                     ) {
                         Column(
@@ -799,14 +794,14 @@ fun SimpleBarChart(data: List<Float>, labels: List<String>, isIncome: Boolean, m
                             Text(
                                 text = dateLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.inverseOnSurface
+                                color = LedgerUiTheme.colorScheme.inverseOnSurface
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "${if (isIncome) "收入" else "支出"} ${String.format("%.2f", value)}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.inverseOnSurface
+                                color = LedgerUiTheme.colorScheme.inverseOnSurface
                             )
                         }
                     }
