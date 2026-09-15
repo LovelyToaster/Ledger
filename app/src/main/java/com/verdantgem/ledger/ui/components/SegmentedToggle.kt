@@ -11,8 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 统一的两段式切换胶囊（支出/收入等），带选中色过渡动画。
@@ -45,7 +45,7 @@ fun SegmentedToggle(
         modifier = modifier
             .height(height)
             .clip(RoundedCornerShape(height / 2))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MiuixTheme.colorScheme.surfaceVariant),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ToggleSegment(
@@ -80,13 +80,13 @@ private fun ToggleSegment(
     fontSize: TextUnit,
 ) {
     val background by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        targetValue = if (selected) MiuixTheme.colorScheme.primary else Color.Transparent,
         animationSpec = tween(150),
         label = "segmentBg"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
-                      else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (selected) MiuixTheme.colorScheme.onPrimary
+                      else MiuixTheme.colorScheme.onSurfaceSecondary,
         animationSpec = tween(150),
         label = "segmentFg"
     )

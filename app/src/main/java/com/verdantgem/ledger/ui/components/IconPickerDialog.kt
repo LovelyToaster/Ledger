@@ -1,5 +1,8 @@
 package com.verdantgem.ledger.ui.components
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -7,7 +10,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +76,7 @@ fun IconPickerDialog(
                                     onDismiss()
                                 }
                                 .background(
-                                    if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                    if (isSelected) LedgerUiTheme.colorScheme.primaryContainer
                                     else Color.Transparent
                                 )
                                 .padding(4.dp)
@@ -82,12 +86,12 @@ fun IconPickerDialog(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                        .background(LedgerUiTheme.colorScheme.surfaceVariant),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = categoryName.take(1),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = LedgerUiTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 20.sp
                                     )
@@ -95,7 +99,7 @@ fun IconPickerDialog(
                                 Text(
                                     text = "无图标",
                                     fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = LedgerUiTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
                             } else {

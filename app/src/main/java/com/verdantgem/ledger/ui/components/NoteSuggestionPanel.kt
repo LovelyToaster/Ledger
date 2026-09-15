@@ -17,10 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.surfaceColorAtElevation
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -72,7 +71,7 @@ fun NoteSuggestionPanel(
                 .fillMaxWidth()
                 .animateContentSize(tween(180)),
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+            color = MiuixTheme.colorScheme.surfaceContainer,
             tonalElevation = 2.dp
         ) {
             Column {
@@ -84,13 +83,13 @@ fun NoteSuggestionPanel(
                         imageVector = Icons.Default.History,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MiuixTheme.colorScheme.onSurfaceSecondary
                     )
                     Spacer(modifier = Modifier.size(8.dp))
                     Text(
                         text = "历史备注",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                        color = MiuixTheme.colorScheme.onSurfaceSecondary
                     )
                 }
 
@@ -113,7 +112,7 @@ fun NoteSuggestionPanel(
                                 modifier = Modifier.fillMaxWidth(),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodyMedium
+                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
                             )
                         }
                     }

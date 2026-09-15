@@ -1,7 +1,5 @@
 package com.verdantgem.ledger.ui.theme
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -31,6 +29,3 @@ val DarkLedgerColors = LedgerColors(
 )
 
 val LocalLedgerColors = staticCompositionLocalOf { LightLedgerColors }
-
-val MaterialTheme.ledgerColors: LedgerColors
-    @Composable get() = LocalLedgerColors.current

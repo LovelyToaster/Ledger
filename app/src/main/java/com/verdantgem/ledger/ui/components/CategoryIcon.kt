@@ -7,9 +7,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 val ICON_MAP: Map<String, ImageVector> = mapOf(
     "出行交通" to Icons.Filled.Commute,
@@ -92,8 +92,8 @@ fun CategoryIcon(
     name: String,
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    tint: Color = MiuixTheme.colorScheme.onSurfaceSecondary,
+    containerColor: Color = MiuixTheme.colorScheme.surfaceVariant,
 ) {
     val imageVector = ICON_MAP[icon]
     Box(

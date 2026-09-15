@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.data.model.Category
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 可展开的类别网格选择器——与 AddRecordScreen 使用相同的交互模型。
@@ -130,7 +131,7 @@ fun ExpandableCategoryGrid(
                             .fillMaxWidth()
                             .padding(top = 4.dp)
                             .background(
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
+                                MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
                                 RoundedCornerShape(16.dp)
                             )
                             .padding(vertical = 12.dp),
@@ -167,17 +168,17 @@ fun ExpandableCategoryGrid(
 @Composable
 private fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit, icon: String = "default_icon") {
     val itemBackground by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
+        targetValue = if (isSelected) MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
         animationSpec = tween(150),
         label = "catItemBg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (isSelected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceSecondary,
         animationSpec = tween(150),
         label = "catIconTint"
     )
     val iconContainer by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        targetValue = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceVariant,
         animationSpec = tween(150),
         label = "catIconContainer"
     )
@@ -201,7 +202,7 @@ private fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit
             label,
             fontSize = 11.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            color = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
         )
     }
 }
