@@ -1,5 +1,11 @@
 package com.verdantgem.ledger.ui.screens.record
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,7 +17,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +36,6 @@ import com.verdantgem.ledger.ui.theme.WindowWidth
 import com.verdantgem.ledger.ui.theme.dimens
 import com.verdantgem.ledger.ui.theme.windowSize
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryEditScreen(
     onBack: () -> Unit,
@@ -70,7 +77,7 @@ fun CategoryEditScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(LedgerUiTheme.colorScheme.surface)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -103,7 +110,7 @@ fun CategoryEditScreen(
                 Icon(
                     Icons.Default.Refresh,
                     contentDescription = "重置",
-                    tint = MaterialTheme.colorScheme.error
+                    tint = LedgerUiTheme.colorScheme.error
                 )
             }
         }
@@ -119,7 +126,7 @@ fun CategoryEditScreen(
                         newName = ""
                         showAddDialog = true
                     },
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                    color = LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
@@ -128,9 +135,9 @@ fun CategoryEditScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.Add, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("添加分类", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("添加分类", color = LedgerUiTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -178,7 +185,7 @@ fun CategoryEditScreen(
                             size = 32.dp
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("选择图标", color = MaterialTheme.colorScheme.primary)
+                        Text("选择图标", color = LedgerUiTheme.colorScheme.primary)
                     }
                 }
             },
@@ -220,7 +227,7 @@ fun CategoryEditScreen(
                     showResetConfirm = false
                     onReset()
                 }) {
-                    Text("重置", color = MaterialTheme.colorScheme.error)
+                    Text("重置", color = LedgerUiTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -249,7 +256,7 @@ fun CategoryGroup(
         Surface(
             onClick = onToggle,
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+            color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -265,7 +272,7 @@ fun CategoryGroup(
                     icon = parent.icon,
                     name = parent.name,
                     size = 24.dp,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = LedgerUiTheme.colorScheme.primary,
                     containerColor = Color.Transparent
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -278,14 +285,14 @@ fun CategoryGroup(
                     Icon(
                         Icons.Default.Edit,
                         contentDescription = "编辑",
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                        tint = LedgerUiTheme.colorScheme.primary.copy(alpha = 0.6f)
                     )
                 }
                 IconButton(onClick = { showDeleteConfirm = true }) {
                     Icon(
                         Icons.Default.Delete,
                         contentDescription = "删除",
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+                        tint = LedgerUiTheme.colorScheme.error.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -368,7 +375,7 @@ fun CategoryGroup(
                     showDeleteConfirm = false
                     onDelete(parent)
                 }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text("删除", color = LedgerUiTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -390,12 +397,12 @@ fun AddCategoryItem(onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                .background(LedgerUiTheme.colorScheme.surfaceVariant, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.Add, contentDescription = "添加", tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Default.Add, contentDescription = "添加", tint = LedgerUiTheme.colorScheme.primary)
         }
         Spacer(modifier = Modifier.height(4.dp))
-        Text("添加", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+        Text("添加", fontSize = 11.sp, color = LedgerUiTheme.colorScheme.primary)
     }
 }

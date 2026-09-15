@@ -1,5 +1,11 @@
 package com.verdantgem.ledger.ui.screens.settings
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -9,12 +15,13 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -48,7 +55,7 @@ fun SettingsScreen(
                         com.verdantgem.ledger.ui.theme.ThemeMode.SYSTEM -> "跟随系统"
                     })
                 },
-                leadingContent = { Icon(Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                leadingContent = { Icon(Icons.Default.Palette, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 modifier = Modifier.clickable { onNavigateToTheme() }
             )
@@ -58,7 +65,7 @@ fun SettingsScreen(
             ListItem(
                 headlineContent = { Text("导入导出") },
                 supportingContent = { Text("从文件导入账单数据") },
-                leadingContent = { Icon(Icons.Default.FileUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                leadingContent = { Icon(Icons.Default.FileUpload, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 modifier = Modifier.clickable { onNavigateToImportExport() }
             )
@@ -68,7 +75,7 @@ fun SettingsScreen(
             ListItem(
                 headlineContent = { Text("数据库检查") },
                 supportingContent = { Text("查找并修复重复记账条目") },
-                leadingContent = { Icon(Icons.Default.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                leadingContent = { Icon(Icons.Default.Build, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 modifier = Modifier.clickable { onNavigateToDatabaseHealth() }
             )
@@ -78,7 +85,7 @@ fun SettingsScreen(
             ListItem(
                 headlineContent = { Text("数据同步设置") },
                 supportingContent = { Text("配置 WebDAV 参数和自动同步") },
-                leadingContent = { Icon(Icons.Default.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                leadingContent = { Icon(Icons.Default.CloudSync, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 modifier = Modifier.clickable { onNavigateToWebDav() }
             )

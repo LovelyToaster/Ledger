@@ -1,5 +1,15 @@
 package com.verdantgem.ledger.ui.screens.settings
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCircularProgressIndicator as CircularProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,19 +29,9 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +48,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun DatabaseHealthScreen(
     onBack: () -> Unit,
@@ -161,13 +160,13 @@ fun DatabaseHealthScreen(
                         Text(
                             "检查数据库中的可见记账条目，找出内容完全相同的重复记录。",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = LedgerUiTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             "金额、分类、备注、账单时间和地址等内容字段参与匹配；本地 ID、同步标识和系统时间不参与判断。",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = LedgerUiTheme.colorScheme.outline
                         )
                     }
 
@@ -177,17 +176,13 @@ fun DatabaseHealthScreen(
 
                     if (currentReport.duplicateGroups.isNotEmpty()) {
                         item {
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer
-                                )
-                            ) {
+                            Card(cornerRadius = 20.dp) {
                                 Column(Modifier.padding(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             Icons.Default.Warning,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error
+                                            tint = LedgerUiTheme.colorScheme.error
                                         )
                                         Spacer(Modifier.size(8.dp))
                                         Text(
@@ -207,7 +202,7 @@ fun DatabaseHealthScreen(
                                             CircularProgressIndicator(
                                                 modifier = Modifier.size(18.dp),
                                                 strokeWidth = 2.dp,
-                                                color = MaterialTheme.colorScheme.onPrimary
+                                                color = LedgerUiTheme.colorScheme.onPrimary
                                             )
                                             Spacer(Modifier.size(8.dp))
                                         }
@@ -233,11 +228,7 @@ fun DatabaseHealthScreen(
                         }
                     } else {
                         item {
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                                )
-                            ) {
+                            Card(cornerRadius = 20.dp) {
                                 Row(
                                     modifier = Modifier.padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -245,7 +236,7 @@ fun DatabaseHealthScreen(
                                     Icon(
                                         Icons.Default.CheckCircle,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = LedgerUiTheme.colorScheme.primary
                                     )
                                     Spacer(Modifier.size(10.dp))
                                     Text("未发现内容完全相同的重复记账条目。")
@@ -267,7 +258,7 @@ private fun HealthSummaryCard(report: DatabaseHealthReport) {
                 Icon(
                     Icons.Default.Build,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = LedgerUiTheme.colorScheme.primary
                 )
                 Spacer(Modifier.size(8.dp))
                 Text("数据库概况", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -278,7 +269,7 @@ private fun HealthSummaryCard(report: DatabaseHealthReport) {
             if (report.duplicateRecordCount > 0) {
                 Text(
                     "可清理重复记录：${report.duplicateRecordCount}",
-                    color = MaterialTheme.colorScheme.error,
+                    color = LedgerUiTheme.colorScheme.error,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -304,13 +295,13 @@ private fun DuplicateGroupCard(
             Text(
                 "账单时间：${dateFormat.format(Date(kept.date))}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LedgerUiTheme.colorScheme.onSurfaceVariant
             )
             if (kept.address.isNotBlank()) {
                 Text(
                     "地址：${kept.address}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = LedgerUiTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -319,7 +310,7 @@ private fun DuplicateGroupCard(
             Text(
                 "共 ${group.records.size} 条相同记录，保留最早创建的 #${kept.id}，可清理 ${group.duplicateRecords.size} 条。",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
+                color = LedgerUiTheme.colorScheme.error
             )
         }
     }

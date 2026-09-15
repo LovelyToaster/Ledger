@@ -1,5 +1,13 @@
 package com.verdantgem.ledger.ui.screens.about
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,7 +16,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.BuildConfig
 import com.verdantgem.ledger.ui.theme.dimens
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
     contentBottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
@@ -46,28 +55,28 @@ fun AboutScreen(
             Surface(
                 modifier = Modifier.size(80.dp),
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.primaryContainer
+                color = LedgerUiTheme.colorScheme.primaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.Default.Info, 
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = LedgerUiTheme.colorScheme.primary
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(d.spacingMd))
             Text(text = "简记账", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(text = "Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+            Text(text = "Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = LedgerUiTheme.colorScheme.outline)
             
             Spacer(modifier = Modifier.height(d.spacingXl))
 
             // 设置入口
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium
+                cornerRadius = 16.dp,
             ) {
                 ListItem(
                     headlineContent = { Text("设置", fontWeight = FontWeight.Bold) },

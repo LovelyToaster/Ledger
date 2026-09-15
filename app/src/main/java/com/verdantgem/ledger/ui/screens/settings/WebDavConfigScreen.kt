@@ -1,5 +1,20 @@
 package com.verdantgem.ledger.ui.screens.settings
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCircularProgressIndicator as CircularProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSwitch as Switch
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixOutlinedButton as OutlinedButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,7 +26,9 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +40,6 @@ import androidx.compose.ui.window.Dialog
 import com.verdantgem.ledger.ui.theme.dimens
 import androidx.compose.ui.platform.LocalLifecycleOwner
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebDavConfigScreen(
     onBack: () -> Unit,
@@ -69,7 +85,7 @@ fun WebDavConfigScreen(
                     Text(if (vm.webDavUrl.isNotEmpty()) "已配置" else "未配置")
                 },
                 leadingContent = {
-                    Icon(Icons.Default.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Default.CloudSync, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary)
                 },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
@@ -88,7 +104,7 @@ fun WebDavConfigScreen(
                     )
                 },
                 leadingContent = {
-                    Icon(Icons.Default.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Default.CloudSync, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary)
                 },
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
@@ -132,14 +148,14 @@ fun WebDavConfigScreen(
                     Text("同步状态", style = MaterialTheme.typography.bodyLarge)
                     vm.lastSyncTime?.let {
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text("上次同步: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("上次同步: $it", style = MaterialTheme.typography.bodySmall, color = LedgerUiTheme.colorScheme.onSurfaceVariant)
                     }
                     vm.syncStatusMessage?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall,
                             color = when (vm.syncStatus) {
-                                SyncStatus.ERROR -> MaterialTheme.colorScheme.error
-                                SyncStatus.SUCCESS -> MaterialTheme.colorScheme.primary
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                SyncStatus.ERROR -> LedgerUiTheme.colorScheme.error
+                                SyncStatus.SUCCESS -> LedgerUiTheme.colorScheme.primary
+                                else -> LedgerUiTheme.colorScheme.onSurfaceVariant
                             })
                     }
                 }
@@ -175,7 +191,7 @@ fun WebDavConfigScreen(
                         Icons.Default.Warning,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.error
+                        tint = LedgerUiTheme.colorScheme.error
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("重置同步")
@@ -224,7 +240,7 @@ fun WebDavConfigScreen(
                     showRebuildDialog = false
                     vm.resetSync()
                 }) {
-                    Text("确定重置", color = MaterialTheme.colorScheme.error)
+                    Text("确定重置", color = LedgerUiTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -273,7 +289,7 @@ private fun SyncIdentityDialog(
                 Text(
                     "在多台设备上使用相同的用户名，数据将隔离到同一目录",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = LedgerUiTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -315,7 +331,7 @@ private fun SyncIdentityDialog(
 
                 if (error != null) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(error!!, style = MaterialTheme.typography.bodySmall, color = LedgerUiTheme.colorScheme.error)
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -379,7 +395,7 @@ private fun SwitchSettingRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Spacer(modifier = Modifier.height(2.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = LedgerUiTheme.colorScheme.onSurfaceVariant)
         }
         Switch(
             checked = checked,
@@ -457,9 +473,9 @@ private fun WebDavConfigDialog(
                         text = testResultMessage,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (testResultMessage.contains("成功"))
-                            MaterialTheme.colorScheme.primary
+                            LedgerUiTheme.colorScheme.primary
                         else
-                            MaterialTheme.colorScheme.error
+                            LedgerUiTheme.colorScheme.error
                     )
                 }
 

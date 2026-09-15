@@ -1,5 +1,15 @@
 package com.verdantgem.ledger.ui.screens.settings
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCircularProgressIndicator as CircularProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as MiuixCard
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -11,7 +21,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.verdantgem.ledger.MainActivity
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportExportScreen(
     onBack: () -> Unit,
@@ -134,15 +145,15 @@ fun ImportExportScreen(
                         Text("收入: ${preview!!.incomeCount} 条")
                         Spacer(Modifier.height(4.dp))
                         Text("分类匹配成功: ${preview!!.matchedRows} 条",
-                            color = MaterialTheme.colorScheme.primary)
+                            color = LedgerUiTheme.colorScheme.primary)
                         if (preview!!.unmatchedRows > 0) {
                             Text("无法匹配: ${preview!!.unmatchedRows} 条（将跳过）",
-                                color = MaterialTheme.colorScheme.error)
+                                color = LedgerUiTheme.colorScheme.error)
                         }
                         Spacer(Modifier.height(12.dp))
                         Text("导入后数据将自动同步到 WebDAV（如已配置）",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = LedgerUiTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
@@ -185,11 +196,9 @@ fun ImportExportScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 导入卡片
-            Card(
+            MiuixCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                cornerRadius = 20.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -199,7 +208,7 @@ fun ImportExportScreen(
                         Icon(
                             Icons.Default.FileUpload,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = LedgerUiTheme.colorScheme.primary,
                             modifier = Modifier.size(28.dp)
                         )
                         Spacer(Modifier.width(12.dp))
@@ -207,7 +216,7 @@ fun ImportExportScreen(
                             Text("从文件导入", style = MaterialTheme.typography.titleMedium)
                             Text("支持 .xls 格式的账单文件",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                color = LedgerUiTheme.colorScheme.onSurfaceVariant)
                         }
                     }
 
@@ -230,7 +239,7 @@ fun ImportExportScreen(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
+                                color = LedgerUiTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(8.dp))
                             Text("解析中...")
@@ -242,11 +251,9 @@ fun ImportExportScreen(
             }
 
             // 还原备份卡片
-            Card(
+            MiuixCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                cornerRadius = 20.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -256,7 +263,7 @@ fun ImportExportScreen(
                         Icon(
                             Icons.Default.Restore,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
+                            tint = LedgerUiTheme.colorScheme.tertiary,
                             modifier = Modifier.size(28.dp)
                         )
                         Spacer(Modifier.width(12.dp))
@@ -264,7 +271,7 @@ fun ImportExportScreen(
                             Text("从备份恢复", style = MaterialTheme.typography.titleMedium)
                             Text("选择 SQLite 数据库文件 (.db) 替换当前数据",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                color = LedgerUiTheme.colorScheme.onSurfaceVariant)
                         }
                     }
 
@@ -283,7 +290,7 @@ fun ImportExportScreen(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
+                                color = LedgerUiTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(8.dp))
                             Text("恢复中...")
@@ -295,11 +302,9 @@ fun ImportExportScreen(
             }
 
             // 导出卡片（禁用）
-            Card(
+            MiuixCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
+                cornerRadius = 20.dp,
             ) {
                 Row(
                     modifier = Modifier
@@ -310,16 +315,16 @@ fun ImportExportScreen(
                     Icon(
                         Icons.Default.Info,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        tint = LedgerUiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier.size(28.dp)
                     )
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("导出数据", style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                            color = LedgerUiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                         Text("开发中...",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                            color = LedgerUiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
                     }
                 }
             }
@@ -330,7 +335,7 @@ fun ImportExportScreen(
                         "若分类不匹配，该条记录将被跳过。\n" +
                         "导入完成后数据会自动同步至 WebDAV（如已配置）。",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = LedgerUiTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
         }

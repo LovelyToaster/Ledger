@@ -1,5 +1,17 @@
 package com.verdantgem.ledger.ui.screens.budget
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as MiuixCard
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixOutlinedButton as OutlinedButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,22 +35,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +68,6 @@ private data class BudgetEditorTarget(
 private fun formatMoney(value: Double): String =
     String.format(Locale.getDefault(), "%.2f", value)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BudgetEditScreen(
     onBack: () -> Unit,
@@ -150,7 +148,7 @@ fun BudgetEditScreen(
                     Text(
                         text = "按一级支出分类",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = LedgerUiTheme.colorScheme.outline
                     )
                 }
             }
@@ -227,7 +225,7 @@ fun BudgetEditScreen(
                             deleteTarget = null
                         }
                     }
-                ) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                ) { Text("删除", color = LedgerUiTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) { Text("取消") }
@@ -245,10 +243,9 @@ private fun OverallBudgetCard(
     val d = MaterialTheme.dimens
     val amount = budget?.monthlyAmount ?: 0.0
     val progress = if (amount > 0) (spent / amount).toFloat().coerceIn(0f, 1f) else 0f
-    Card(
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(d.radiusLg),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+        cornerRadius = d.radiusLg,
     ) {
         Column(modifier = Modifier.padding(d.spacingMd)) {
             Row(
@@ -257,7 +254,7 @@ private fun OverallBudgetCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(d.spacingSm))
                     Text("全部支出", fontWeight = FontWeight.SemiBold)
                 }
@@ -268,15 +265,15 @@ private fun OverallBudgetCard(
                 }
             }
             if (budget == null) {
-                Text("尚未设置总预算", color = MaterialTheme.colorScheme.outline)
+                Text("尚未设置总预算", color = LedgerUiTheme.colorScheme.outline)
             } else {
                 Text("¥${formatMoney(budget.monthlyAmount)} / 月", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(d.spacingSm))
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
-                    color = if (spent > amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.primary,
+                    trackColor = LedgerUiTheme.colorScheme.surfaceVariant
                 )
                 Spacer(modifier = Modifier.height(d.spacingSm))
                 Text(
@@ -286,7 +283,7 @@ private fun OverallBudgetCard(
                         "本月已支出 ¥${formatMoney(spent)} · 超支 ¥${formatMoney(spent - amount)}"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (spent > amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+                    color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.outline
                 )
             }
         }
@@ -296,18 +293,17 @@ private fun OverallBudgetCard(
 @Composable
 private fun EmptyCategoryBudgetCard(onAdd: () -> Unit) {
     val d = MaterialTheme.dimens
-    Card(
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(d.radiusLg),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+        cornerRadius = d.radiusLg,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(d.spacingLg),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(Icons.Filled.Category, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+            Icon(Icons.Filled.Category, contentDescription = null, tint = LedgerUiTheme.colorScheme.outline)
             Spacer(modifier = Modifier.height(d.spacingSm))
-            Text("还没有分类预算", color = MaterialTheme.colorScheme.outline)
+            Text("还没有分类预算", color = LedgerUiTheme.colorScheme.outline)
             Spacer(modifier = Modifier.height(d.spacingSm))
             Button(onClick = onAdd, shape = RoundedCornerShape(d.radiusMd)) {
                 Icon(Icons.Filled.Add, contentDescription = null)
@@ -330,9 +326,9 @@ private fun CategoryBudgetManagementCard(
     val amount = budget.monthlyAmount
     val progress = (spent / amount).toFloat().coerceIn(0f, 1f)
     val categoryName = category?.name ?: budget.categoryName
-    Card(
+    MiuixCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(d.radiusLg)
+        cornerRadius = d.radiusLg,
     ) {
         Column(modifier = Modifier.padding(d.spacingMd)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -344,21 +340,21 @@ private fun CategoryBudgetManagementCard(
                 Spacer(modifier = Modifier.width(d.spacingSm))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(categoryName, fontWeight = FontWeight.SemiBold)
-                    Text("¥${formatMoney(amount)} / 月", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                    Text("¥${formatMoney(amount)} / 月", style = MaterialTheme.typography.bodySmall, color = LedgerUiTheme.colorScheme.outline)
                 }
                 IconButton(onClick = onEdit) {
                     Icon(Icons.Filled.Edit, contentDescription = "编辑 $categoryName")
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = "删除 $categoryName", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Filled.Delete, contentDescription = "删除 $categoryName", tint = LedgerUiTheme.colorScheme.error)
                 }
             }
             Spacer(modifier = Modifier.height(d.spacingSm))
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
-                color = if (spent > amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.primary,
+                trackColor = LedgerUiTheme.colorScheme.surfaceVariant
             )
             Spacer(modifier = Modifier.height(d.spacingXs))
             Text(
@@ -368,7 +364,7 @@ private fun CategoryBudgetManagementCard(
                     "已用 ${formatMoney(spent)} · 超支 ${formatMoney(spent - amount)}"
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = if (spent > amount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+                color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.outline
             )
         }
     }
@@ -385,7 +381,7 @@ private fun CategoryBudgetPickerDialog(
         title = { Text("选择支出分类") },
         text = {
             if (categories.isEmpty()) {
-                Text("所有一级支出分类都已设置预算。", color = MaterialTheme.colorScheme.outline)
+                Text("所有一级支出分类都已设置预算。", color = LedgerUiTheme.colorScheme.outline)
             } else {
                 Column(
                     modifier = Modifier

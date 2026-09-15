@@ -33,6 +33,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
+        prefs.edit().putString("theme_mode", mode.name).apply()
     }
 
     var webDavUrl by mutableStateOf("")
@@ -74,6 +75,11 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun loadConfig() {
+        _themeMode.value = prefs.getString("theme_mode", null)
+            ?.let { storedMode ->
+                runCatching { ThemeMode.valueOf(storedMode) }.getOrNull()
+            }
+            ?: ThemeMode.SYSTEM
         webDavUrl = prefs.getString("webdav_url", "") ?: ""
         webDavUser = prefs.getString("webdav_user", "") ?: ""
         webDavPass = prefs.getString("webdav_pass", "") ?: ""

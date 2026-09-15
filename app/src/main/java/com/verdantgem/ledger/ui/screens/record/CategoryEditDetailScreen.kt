@@ -1,5 +1,14 @@
 package com.verdantgem.ledger.ui.screens.record
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,7 +20,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.IconPickerDialog
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryEditDetailScreen(
     categoryId: Long,
@@ -63,7 +73,7 @@ fun CategoryEditDetailScreen(
                         Icon(
                             Icons.Default.Delete,
                             contentDescription = "删除",
-                            tint = MaterialTheme.colorScheme.error
+                            tint = LedgerUiTheme.colorScheme.error
                         )
                     }
                 }
@@ -73,7 +83,7 @@ fun CategoryEditDetailScreen(
             Surface(
                 tonalElevation = 12.dp,
                 shadowElevation = 24.dp,
-                color = MaterialTheme.colorScheme.surface
+                color = LedgerUiTheme.colorScheme.surface
             ) {
                 Button(
                     onClick = {
@@ -108,7 +118,7 @@ fun CategoryEditDetailScreen(
             Text(
                 text = "分类名称",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.outline
+                color = LedgerUiTheme.colorScheme.outline
             )
             OutlinedTextField(
                 value = name,
@@ -124,13 +134,13 @@ fun CategoryEditDetailScreen(
             Text(
                 text = "图标",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.outline
+                color = LedgerUiTheme.colorScheme.outline
             )
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 onClick = { showIconPicker = true },
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -143,8 +153,8 @@ fun CategoryEditDetailScreen(
                         icon = icon,
                         name = name.ifBlank { category.name },
                         size = 40.dp,
-                        tint = MaterialTheme.colorScheme.primary,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                        tint = LedgerUiTheme.colorScheme.primary,
+                        containerColor = LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
@@ -156,7 +166,7 @@ fun CategoryEditDetailScreen(
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline
+                        tint = LedgerUiTheme.colorScheme.outline
                     )
                 }
             }
@@ -176,7 +186,7 @@ fun CategoryEditDetailScreen(
             Surface(
                 onClick = { onNavigateToPrompts(category.id) },
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -188,7 +198,7 @@ fun CategoryEditDetailScreen(
                     Icon(
                         Icons.Default.Lightbulb,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = LedgerUiTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
@@ -201,13 +211,13 @@ fun CategoryEditDetailScreen(
                         Text(
                             text = if (promptCount > 0) "已设置 $promptCount 个提示词" else "暂未设置",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = LedgerUiTheme.colorScheme.outline
                         )
                     }
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline
+                        tint = LedgerUiTheme.colorScheme.outline
                     )
                 }
             }
@@ -216,7 +226,7 @@ fun CategoryEditDetailScreen(
             Surface(
                 onClick = { onNavigateToBrands(category.id) },
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -228,7 +238,7 @@ fun CategoryEditDetailScreen(
                     Icon(
                         Icons.Default.Bookmark,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = LedgerUiTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
@@ -241,13 +251,13 @@ fun CategoryEditDetailScreen(
                         Text(
                             text = if (categoryBrands.isNotEmpty()) "已关联 ${categoryBrands.size} 个品牌" else "暂未关联",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            color = LedgerUiTheme.colorScheme.outline
                         )
                     }
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline
+                        tint = LedgerUiTheme.colorScheme.outline
                     )
                 }
             }
@@ -265,7 +275,7 @@ fun CategoryEditDetailScreen(
                     viewModel.deleteCategory(category)
                     onBack()
                 }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text("删除", color = LedgerUiTheme.colorScheme.error)
                 }
             },
             dismissButton = {
