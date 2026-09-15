@@ -1,4 +1,5 @@
 package com.verdantgem.ledger
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,7 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -49,6 +50,9 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.verdantgem.ledger.ui.theme.LedgerTheme
 import com.verdantgem.ledger.ui.theme.ThemeMode
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingNavigationBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingNavigationItem
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import com.verdantgem.ledger.ui.AppTransitions
@@ -74,8 +78,10 @@ class MainActivity : ComponentActivity() {
                 val bottomSlotPx = remember { mutableStateOf(0) }
                 val selectedBottomRoute = remember { mutableStateOf("dashboard") }
                 val pendingBottomRoute = remember { mutableStateOf<String?>(null) }
+                val isQuickRecordOpen = remember { mutableStateOf(false) }
                 val density = LocalDensity.current
-                val showBottomBar = currentRoute in listOf("dashboard", "statistics", "about")
+                val showBottomBar = currentRoute in listOf("dashboard", "statistics", "about") &&
+                    !isQuickRecordOpen.value
 
                 LaunchedEffect(currentRoute) {
                     if (currentRoute in listOf("dashboard", "statistics", "about")) {
@@ -91,7 +97,7 @@ class MainActivity : ComponentActivity() {
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = LedgerUiTheme.colorScheme.background
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         val bottomBarPadding = PaddingValues(
@@ -113,7 +119,8 @@ class MainActivity : ComponentActivity() {
                                 onNavigateToAddRecord = { navController.navigate("add_record") },
                                 onNavigateToRecordDetail = { recordId -> navController.navigate("record_detail/$recordId") },
                                 onNavigateToBudget = { navController.navigate("budget_edit") },
-                                innerPadding = bottomBarPadding
+                                innerPadding = bottomBarPadding,
+                                onQuickRecordSheetChange = { isQuickRecordOpen.value = it }
                             ) 
                         }
                         composable(
@@ -296,7 +303,6 @@ class MainActivity : ComponentActivity() {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .navigationBarsPadding()
                                     .onSizeChanged { bottomSlotPx.value = it.height }
                             ) {
                                 FloatingBottomBar(
@@ -329,95 +335,26 @@ private fun FloatingBottomBar(
     currentRoute: String?,
     onNavigate: (String) -> Unit
 ) {
-    val selectedColor = MaterialTheme.colorScheme.primary
-    val barContentColor = MaterialTheme.colorScheme.onSurface
-    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-        contentColor = barContentColor,
-        tonalElevation = 0.dp,
-        shadowElevation = 4.dp
+    LedgerMiuixFloatingNavigationBar(
+        modifier = modifier.padding(horizontal = 16.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(80.dp)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FloatingBottomBarItem(
-                icon = { Icon(Icons.Default.Home, contentDescription = "首页") },
-                label = "总览",
-                selected = currentRoute == "dashboard",
-                selectedColor = selectedColor,
-                selectedIndicatorColor = selectedIndicatorColor,
-                unselectedColor = unselectedColor,
-                onClick = { onNavigate("dashboard") }
-            )
-            FloatingBottomBarItem(
-                icon = { Icon(Icons.Default.DateRange, contentDescription = "统计") },
-                label = "统计",
-                selected = currentRoute == "statistics",
-                selectedColor = selectedColor,
-                selectedIndicatorColor = selectedIndicatorColor,
-                unselectedColor = unselectedColor,
-                onClick = { onNavigate("statistics") }
-            )
-            FloatingBottomBarItem(
-                icon = { Icon(Icons.Default.Info, contentDescription = "关于") },
-                label = "关于",
-                selected = currentRoute == "about",
-                selectedColor = selectedColor,
-                selectedIndicatorColor = selectedIndicatorColor,
-                unselectedColor = unselectedColor,
-                onClick = { onNavigate("about") }
-            )
-        }
-    }
-}
-
-@Composable
-private fun RowScope.FloatingBottomBarItem(
-    icon: @Composable () -> Unit,
-    label: String,
-    selected: Boolean,
-    selectedColor: Color,
-    selectedIndicatorColor: Color,
-    unselectedColor: Color,
-    onClick: () -> Unit
-) {
-    val tint = if (selected) selectedColor else unselectedColor
-    val indicatorColor = if (selected) selectedIndicatorColor else Color.Transparent
-
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(18.dp))
-            .background(indicatorColor)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        CompositionLocalProvider(LocalContentColor provides tint) {
-            icon()
-        }
-
-        Text(
-            text = label,
-            color = tint,
-            style = MaterialTheme.typography.labelMedium
+        LedgerMiuixFloatingNavigationItem(
+            icon = Icons.Default.Home,
+            label = "总览",
+            selected = currentRoute == "dashboard",
+            onClick = { onNavigate("dashboard") },
+        )
+        LedgerMiuixFloatingNavigationItem(
+            icon = Icons.Default.DateRange,
+            label = "统计",
+            selected = currentRoute == "statistics",
+            onClick = { onNavigate("statistics") },
+        )
+        LedgerMiuixFloatingNavigationItem(
+            icon = Icons.Default.Info,
+            label = "关于",
+            selected = currentRoute == "about",
+            onClick = { onNavigate("about") },
         )
     }
 }

@@ -1,5 +1,20 @@
 package com.verdantgem.ledger.ui.screens.dashboard
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCheckbox as Checkbox
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCircularProgressIndicator as CircularProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixOutlinedButton as OutlinedButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingActionButton as FloatingActionButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -20,7 +35,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +48,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -44,8 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.zIndex
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,8 +83,8 @@ import com.verdantgem.ledger.ui.components.DateTimePickerDialog
 import com.verdantgem.ledger.ui.components.ExpandableCategoryGrid
 import com.verdantgem.ledger.ui.components.NoteSuggestionPanel
 import com.verdantgem.ledger.ui.components.QuickCategoryPicker
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDatePickerDialog
 import com.verdantgem.ledger.ui.theme.dimens
-import com.verdantgem.ledger.ui.theme.ledgerColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -76,14 +92,15 @@ import java.time.YearMonth
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
     onNavigateToAddRecord: () -> Unit,
     onNavigateToRecordDetail: (Long) -> Unit,
     onNavigateToBudget: () -> Unit,
-    innerPadding: PaddingValues
+    innerPadding: PaddingValues,
+    onQuickRecordSheetChange: (Boolean) -> Unit = {}
 ) {
     val pagingItems = viewModel.pagedItems.collectAsLazyPagingItems()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -120,6 +137,10 @@ fun DashboardScreen(
         if (isSheetOpen) {
             quickBillDate = System.currentTimeMillis()
         }
+        onQuickRecordSheetChange(isSheetOpen)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onQuickRecordSheetChange(false) }
     }
     LaunchedEffect(inputText.text, isSheetOpen) {
         val parsed = SmartParser.parse(inputText.text)
@@ -147,6 +168,9 @@ fun DashboardScreen(
     BackHandler(enabled = isSelectionMode) {
         viewModel.exitSelectionMode()
     }
+    BackHandler(enabled = isSheetOpen) {
+        isSheetOpen = false
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -160,7 +184,7 @@ fun DashboardScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().zIndex(1f)) {
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
@@ -174,7 +198,7 @@ fun DashboardScreen(
                         },
                         actions = {
                             IconButton(onClick = { viewModel.deleteSelected() }) {
-                                Icon(Icons.Default.Delete, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
+                                Icon(Icons.Default.Delete, contentDescription = "删除", tint = LedgerUiTheme.colorScheme.error)
                             }
                         }
                     )
@@ -185,16 +209,16 @@ fun DashboardScreen(
                                 value = searchQuery,
                                 onValueChange = { viewModel.setSearchQuery(it) },
                                 placeholder = { Text("搜索备注或类别...") },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent
-                                ),
+                                // 搜索框保持紧凑高度，避免撑满整块标题区域。
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
                                 singleLine = true
                             )
                         },
+                        // 输入框延伸到两侧操作按钮附近，仅保留 8dp 视觉间距。
+                        titleStartPadding = 52.dp,
+                        titleEndPadding = 52.dp,
                         navigationIcon = {
                             IconButton(onClick = { 
                                 isSearchExpanded = false
@@ -219,7 +243,7 @@ fun DashboardScreen(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(20.dp),
                                         strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = LedgerUiTheme.colorScheme.onSurface
                                     )
                                 } else {
                                     Icon(Icons.Default.Refresh, contentDescription = "同步")
@@ -278,7 +302,7 @@ fun DashboardScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .animateItemPlacement()
+                                            .animateItem()
                                             .padding(vertical = d.spacingSm, horizontal = d.spacingXs),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
@@ -287,20 +311,20 @@ fun DashboardScreen(
                                             text = item.label,
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.outline
+                                            color = LedgerUiTheme.colorScheme.outline
                                         )
                                         if (agg != null) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
                                                     text = "收入 ${String.format("%.2f", agg.totalIncome)}",
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    color = MaterialTheme.ledgerColors.income
+                                                    color = LedgerUiTheme.ledgerColors.income
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
                                                 Text(
                                                     text = "支出 ${String.format("%.2f", agg.totalExpense)}",
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    color = MaterialTheme.ledgerColors.expense
+                                                    color = LedgerUiTheme.ledgerColors.expense
                                                 )
                                             }
                                         }
@@ -310,7 +334,7 @@ fun DashboardScreen(
                                     RecordItem(
                                         record = item.record,
                                         categories = allCategories,
-                                        modifier = Modifier.animateItemPlacement(),
+                                        modifier = Modifier.animateItem(),
                                         isSelected = selectedIds.contains(item.record.id),
                                         isSelectionMode = isSelectionMode,
                                         onClick = {
@@ -368,8 +392,6 @@ fun DashboardScreen(
                         bottom = innerPadding.calculateBottomPadding() + 16.dp
                     ),
                 onClick = { isSheetOpen = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 Icon(Icons.Default.Add, contentDescription = "记账")
             }
@@ -387,40 +409,33 @@ fun DashboardScreen(
             DisposableEffect(Unit) {
                 onDispose { viewModel.stopLocation() }
             }
-            Popup(
-                onDismissRequest = { isSheetOpen = false },
-                properties = PopupProperties(
-                    focusable = true,
-                    dismissOnClickOutside = false,
-                    clippingEnabled = false
-                )
-            ) {
-                QuickRecordOverlay(
-                    text = inputText,
-                    onTextChange = { inputText = it },
-                    onSend = { categoryName, isIncome, billDate ->
-                        viewModel.quickRecord(inputText.text, categoryName, isIncome, billDate = billDate)
-                        inputText = TextFieldValue("")
-                        isSheetOpen = false
-                    },
-                    onExpand = {
-                        isSheetOpen = false
-                        onNavigateToAddRecord()
-                    },
-                    onDismiss = { isSheetOpen = false },
-                    focusRequester = focusRequester,
-                    categories = allCategories,
-                    brandMappings = allBrandMappings,
-                    noteSuggestions = noteSuggestions,
-                    selectedCategory = quickCategoryName,
-                    onCategoryChange = { quickCategoryName = it },
-                    billDate = quickBillDate,
-                    onDateClick = { showDatePicker = true },
-                    onRecordUserChoice = { brandName, categoryName ->
-                        viewModel.recordBrandUserChoice(brandName, categoryName)
-                    },
-                )
-            }
+            // Popup 会按内容尺寸测量，未弹出 IME 时无法覆盖整页，导致底栏和账单
+            // 从快速记账面板下方露出。直接放进页面根 Box，确保遮罩全屏且层级稳定。
+            QuickRecordOverlay(
+                text = inputText,
+                onTextChange = { inputText = it },
+                onSend = { categoryName, isIncome, billDate ->
+                    viewModel.quickRecord(inputText.text, categoryName, isIncome, billDate = billDate)
+                    inputText = TextFieldValue("")
+                    isSheetOpen = false
+                },
+                onExpand = {
+                    isSheetOpen = false
+                    onNavigateToAddRecord()
+                },
+                onDismiss = { isSheetOpen = false },
+                focusRequester = focusRequester,
+                categories = allCategories,
+                brandMappings = allBrandMappings,
+                noteSuggestions = noteSuggestions,
+                selectedCategory = quickCategoryName,
+                onCategoryChange = { quickCategoryName = it },
+                billDate = quickBillDate,
+                onDateClick = { showDatePicker = true },
+                onRecordUserChoice = { brandName, categoryName ->
+                    viewModel.recordBrandUserChoice(brandName, categoryName)
+                },
+            )
         }
     }
 
@@ -453,7 +468,6 @@ fun DashboardScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AdvancedSearchDialog(
     allCategories: List<Category>,
@@ -477,7 +491,7 @@ private fun AdvancedSearchDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = LedgerUiTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -485,13 +499,13 @@ private fun AdvancedSearchDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // 类别
-                Text("类别", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+                Text("类别", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
                 Spacer(modifier = Modifier.height(4.dp))
                 Surface(
                     onClick = { showCategoryPicker = !showCategoryPicker },
                     shape = RoundedCornerShape(16.dp),
-                    color = if (categoryName != null) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant
+                    color = if (categoryName != null) LedgerUiTheme.colorScheme.primaryContainer
+                            else LedgerUiTheme.colorScheme.surfaceVariant
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -533,14 +547,14 @@ private fun AdvancedSearchDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // 时间范围
-                Text("时间范围", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+                Text("时间范围", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Surface(
                         onClick = { showStartPicker = true },
                         shape = RoundedCornerShape(20.dp),
-                        color = if (startTime != null) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant
+                        color = if (startTime != null) LedgerUiTheme.colorScheme.primaryContainer
+                                else LedgerUiTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
                             text = if (startTime != null) dateFormatter.format(Date(startTime!!)) else "开始日期",
@@ -548,12 +562,12 @@ private fun AdvancedSearchDialog(
                             style = MaterialTheme.typography.labelSmall
                         )
                     }
-                    Text("-", color = MaterialTheme.colorScheme.outline)
+                    Text("-", color = LedgerUiTheme.colorScheme.outline)
                     Surface(
                         onClick = { showEndPicker = true },
                         shape = RoundedCornerShape(20.dp),
-                        color = if (endTime != null) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant
+                        color = if (endTime != null) LedgerUiTheme.colorScheme.primaryContainer
+                                else LedgerUiTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
                             text = if (endTime != null) dateFormatter.format(Date(endTime!!)) else "结束日期",
@@ -571,7 +585,7 @@ private fun AdvancedSearchDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // 备注搜索
-                Text("备注", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+                Text("备注", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
                 Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = query,
@@ -579,7 +593,6 @@ private fun AdvancedSearchDialog(
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("搜索备注或类别...") },
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors()
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -601,41 +614,34 @@ private fun AdvancedSearchDialog(
         }
     }
 
-    // DatePicker dialogs
+    // Miuix date picker dialogs
     if (showStartPicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = startTime ?: System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { showStartPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let {
-                        val cal = Calendar.getInstance().apply { timeInMillis = it
-                            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-                        startTime = cal.timeInMillis
-                    }
-                    showStartPicker = false
-                }) { Text("确定") }
+        LedgerMiuixDatePickerDialog(
+            initialDate = startTime ?: System.currentTimeMillis(),
+            onConfirm = {
+                startTime = it
+                showStartPicker = false
             },
-            dismissButton = { TextButton(onClick = { showStartPicker = false }) { Text("取消") } }
-        ) { DatePicker(state = pickerState) }
+            onDismiss = { showStartPicker = false },
+        )
     }
 
     if (showEndPicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = endTime ?: System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { showEndPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let {
-                        val cal = Calendar.getInstance().apply { timeInMillis = it
-                            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999) }
-                        endTime = cal.timeInMillis
-                    }
-                    showEndPicker = false
-                }) { Text("确定") }
+        LedgerMiuixDatePickerDialog(
+            initialDate = endTime ?: System.currentTimeMillis(),
+            onConfirm = {
+                val endOfDay = Calendar.getInstance().apply {
+                    timeInMillis = it
+                    set(Calendar.HOUR_OF_DAY, 23)
+                    set(Calendar.MINUTE, 59)
+                    set(Calendar.SECOND, 59)
+                    set(Calendar.MILLISECOND, 999)
+                }
+                endTime = endOfDay.timeInMillis
+                showEndPicker = false
             },
-            dismissButton = { TextButton(onClick = { showEndPicker = false }) { Text("取消") } }
-        ) { DatePicker(state = pickerState) }
+            onDismiss = { showEndPicker = false },
+        )
     }
 }
 
@@ -721,13 +727,17 @@ private fun QuickRecordOverlay(
         val density = LocalDensity.current
         val imeBottom = WindowInsets.ime.getBottom(density)
         val bottomOffset = with(density) { imeBottom.toDp() }
+        // 键盘出现时面板直接贴住 IME 顶部，避免底部间隙露出账单；
+        // 没有键盘时保留 16dp 浮层边距，维持悬浮卡片的视觉层次。
+        val sheetBottomMargin = if (imeBottom > 0) 0.dp else 16.dp
 
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-                .padding(bottom = bottomOffset)
+                .padding(horizontal = 16.dp)
+                .padding(top = 16.dp)
+                .padding(bottom = bottomOffset + sheetBottomMargin)
                 .graphicsLayer {
                     translationY = size.height * sheetProgress
                     alpha = 1f - sheetProgress
@@ -738,8 +748,8 @@ private fun QuickRecordOverlay(
             shape = RoundedCornerShape(32.dp),
             tonalElevation = 8.dp,
             shadowElevation = 16.dp,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+            color = LedgerUiTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, LedgerUiTheme.colorScheme.primary.copy(alpha = 0.1f))
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 if (showCategoryPicker) {
@@ -794,7 +804,7 @@ private fun QuickRecordOverlay(
                         Surface(
                             onClick = { showCategoryPicker = true },
                             shape = RoundedCornerShape(32.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -820,7 +830,7 @@ private fun QuickRecordOverlay(
                         Surface(
                             onClick = onDateClick,
                             shape = RoundedCornerShape(32.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                         ) {
                             Box(
                                 modifier = Modifier.size(40.dp),
@@ -830,7 +840,7 @@ private fun QuickRecordOverlay(
                                     Icons.Default.CalendarToday,
                                     contentDescription = null,
                                     modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = LedgerUiTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -841,7 +851,7 @@ private fun QuickRecordOverlay(
                                 text = "${if (isIncomeCat) "+ " else "- "}\uFFE5${String.format("%.2f", parsedAmount)}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isIncomeCat) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                color = if (isIncomeCat) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.error
                             )
                         }
                     }
@@ -947,9 +957,9 @@ private fun BudgetCardPager(
                             .padding(8.dp)
                             .background(
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
+                                    LedgerUiTheme.colorScheme.primary
                                 } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+                                    LedgerUiTheme.colorScheme.onSurface.copy(alpha = 0.22f)
                                 },
                                 shape = CircleShape
                             )
@@ -975,8 +985,7 @@ private fun CategoryBudgetCard(
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxSize(),
-        shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        cornerRadius = 24.dp,
     ) {
         Column(modifier = Modifier.padding(d.spacingMd)) {
                 Row(
@@ -985,7 +994,7 @@ private fun CategoryBudgetCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("分类预算", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("本月", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("本月", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(modifier = Modifier.height(d.spacingSm))
 
@@ -1017,7 +1026,7 @@ private fun CategoryBudgetCard(
                                 Text(
                                     text = "${String.format(Locale.getDefault(), "%.2f", spent)} / ${String.format(Locale.getDefault(), "%.2f", budget.monthlyAmount)}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (spent > budget.monthlyAmount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (spent > budget.monthlyAmount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
@@ -1036,7 +1045,7 @@ private fun CategoryBudgetCard(
                         Text(
                             text = "还有 ${categoryBudgets.size - visibleBudgets.size} 项预算未展示",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = LedgerUiTheme.colorScheme.onSurfaceVariant
                         )
                         TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 4.dp)) {
                             Text("查看全部 ${categoryBudgets.size} 项")
@@ -1056,10 +1065,10 @@ fun DashboardCard(
     budget: Budget?,
     onClick: () -> Unit
 ) {
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
-    val primary = MaterialTheme.colorScheme.primary
-    val error = MaterialTheme.colorScheme.error
+    val onSurface = LedgerUiTheme.colorScheme.onSurface
+    val onSurfaceVariant = LedgerUiTheme.colorScheme.onSurfaceVariant
+    val primary = LedgerUiTheme.colorScheme.primary
+    val error = LedgerUiTheme.colorScheme.error
 
     // 金额变化时数字平滑过渡
     val animatedIncome by animateFloatAsState(income.toFloat(), tween(500), label = "cardIncome")
@@ -1069,8 +1078,7 @@ fun DashboardCard(
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxSize(),
-        shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        cornerRadius = 24.dp,
     ) {
         Column(
             modifier = Modifier.padding(MaterialTheme.dimens.spacingLg)
@@ -1209,18 +1217,18 @@ private fun BudgetProgressIndicator(
     modifier: Modifier = Modifier
 ) {
     val progressFraction = progress.coerceIn(0f, 1f)
-    val progressColor = lerp(
-        MaterialTheme.ledgerColors.income,
-        MaterialTheme.ledgerColors.expense,
-        progressFraction
-    )
+    val progressColor = if (progress > 1f) {
+        LedgerUiTheme.ledgerColors.expense
+    } else {
+        LedgerUiTheme.colorScheme.primary
+    }
     val shape = RoundedCornerShape(4.dp)
 
     Box(
         modifier = modifier
             .height(8.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            .background(LedgerUiTheme.colorScheme.onSurface.copy(alpha = 0.12f))
     ) {
         if (progressFraction > 0f) {
             Box(
@@ -1259,9 +1267,9 @@ fun RecordItem(
                 onLongClick = onLongClick
             ),
         shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+        color = if (isSelected) LedgerUiTheme.colorScheme.primaryContainer
+                else LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        border = if (isSelected) BorderStroke(2.dp, LedgerUiTheme.colorScheme.primary) else null
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -1288,14 +1296,14 @@ fun RecordItem(
                     Text(
                         text = displayName,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
+                        color = LedgerUiTheme.colorScheme.outline
                     )
                 }
             }
             Text(
                 text = "${if (isIncome) "+ " else "- "}\uFFE5${String.format("%.2f", record.amount)}",
                 fontWeight = FontWeight.Bold,
-                color = if (isIncome) MaterialTheme.ledgerColors.income else MaterialTheme.ledgerColors.expense
+                color = if (isIncome) LedgerUiTheme.ledgerColors.income else LedgerUiTheme.ledgerColors.expense
             )
         }
     }
@@ -1316,7 +1324,7 @@ private fun RecordItemSkeleton() {
             .fillMaxWidth()
             .alpha(pulseAlpha),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -1326,7 +1334,7 @@ private fun RecordItemSkeleton() {
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(LedgerUiTheme.colorScheme.surfaceVariant)
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column {
@@ -1334,14 +1342,14 @@ private fun RecordItemSkeleton() {
                     modifier = Modifier
                         .size(width = 120.dp, height = 14.dp)
                         .clip(RoundedCornerShape(7.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(LedgerUiTheme.colorScheme.surfaceVariant)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
                         .size(width = 72.dp, height = 10.dp)
                         .clip(RoundedCornerShape(5.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(LedgerUiTheme.colorScheme.surfaceVariant)
                 )
             }
         }
@@ -1361,19 +1369,19 @@ private fun EmptyRecordsPlaceholder() {
             Icons.AutoMirrored.Filled.ReceiptLong,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            tint = LedgerUiTheme.colorScheme.outline.copy(alpha = 0.5f)
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = "还没有账单",
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.outline
+            color = LedgerUiTheme.colorScheme.outline
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "点击右下角 + 记第一笔账",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.outline
+            color = LedgerUiTheme.colorScheme.outline
         )
     }
 }
@@ -1389,7 +1397,7 @@ fun QuickInputBar(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+        color = MiuixTheme.colorScheme.surfaceContainer
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -1399,7 +1407,7 @@ fun QuickInputBar(
                 Icon(
                     Icons.Default.OpenInFull,
                     contentDescription = "展开",
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = LedgerUiTheme.colorScheme.primary
                 )
             }
             TextField(
@@ -1408,18 +1416,11 @@ fun QuickInputBar(
                 modifier = Modifier
                     .weight(1f)
                     .focusRequester(focusRequester),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent
-                ),
                 placeholder = {
                     Text(
                         "记一笔，如：早餐 15",
                         fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.outline
+                        color = LedgerUiTheme.colorScheme.outline
                     )
                 },
                 singleLine = true,
@@ -1434,9 +1435,9 @@ fun QuickInputBar(
                     imageVector = Icons.AutoMirrored.Filled.Send,
                     contentDescription = "发送",
                     tint = if (text.text.isNotBlank()) {
-                        MaterialTheme.colorScheme.primary
+                        LedgerUiTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.outline
+                        LedgerUiTheme.colorScheme.outline
                     }
                 )
             }
