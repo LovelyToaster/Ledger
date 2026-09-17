@@ -71,6 +71,7 @@ fun TagListScreen(
             TopAppBar(
                 windowInsets = WindowInsets.statusBars,
                 title = { Text(title) },
+                titleText = title,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -157,7 +158,6 @@ fun TagListScreen(
                     ) {
                         items.forEach { item ->
                             Surface(
-                                onClick = { },
                                 modifier = Modifier.wrapContentWidth(),
                                 color = LedgerUiTheme.colorScheme.surfaceVariant,
                                 shape = RoundedCornerShape(20.dp),

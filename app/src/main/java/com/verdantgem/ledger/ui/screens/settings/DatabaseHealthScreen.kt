@@ -61,13 +61,13 @@ fun DatabaseHealthScreen(
     var showRepairConfirm by remember { mutableStateOf(false) }
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
 
-    if (showRepairConfirm && report != null) {
-        AlertDialog(
+    AlertDialog(
+            show = showRepairConfirm && report != null,
             onDismissRequest = { if (!isRepairing) showRepairConfirm = false },
             title = { Text("修复重复记录？") },
             text = {
                 Text(
-                    "每组重复记录保留最早创建的一条，其余 ${report.duplicateRecordCount} 条将标记为已删除。" +
+                    "每组重复记录保留最早创建的一条，其余 ${report?.duplicateRecordCount ?: 0} 条将标记为已删除。" +
                         "数据不会立即物理清除，修复结果会写入同步日志。建议先完成一次数据库备份。"
                 )
             },
@@ -87,23 +87,22 @@ fun DatabaseHealthScreen(
                 ) { Text("取消") }
             }
         )
-    }
 
-    if (message != null) {
-        AlertDialog(
+    AlertDialog(
+            show = message != null,
             onDismissRequest = { viewModel.clearMessage() },
             title = { Text(if (messageIsError) "数据库检查失败" else "数据库检查") },
-            text = { Text(message) },
+            text = { Text(message ?: "") },
             confirmButton = {
                 TextButton(onClick = { viewModel.clearMessage() }) { Text("确定") }
             }
         )
-    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("数据库检查") },
+                titleText = "数据库检查",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -286,7 +285,7 @@ private fun DuplicateGroupCard(
     Card {
         Column(Modifier.padding(16.dp)) {
             Text(
-                "¥${String.format(Locale.getDefault(), "%.2f", kept.amount)} · ${kept.categoryName}",
+                "¥${String.format(Locale.US, "%.2f", kept.amount)} · ${kept.categoryName}",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )

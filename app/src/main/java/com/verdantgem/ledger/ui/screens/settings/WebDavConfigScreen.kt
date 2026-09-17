@@ -11,11 +11,11 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixOutlinedButton as OutlinedButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -29,16 +29,18 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import com.verdantgem.ledger.ui.theme.dimens
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 @Composable
 fun WebDavConfigScreen(
@@ -66,6 +68,7 @@ fun WebDavConfigScreen(
         topBar = {
             TopAppBar(
                 title = { Text("数据同步设置") },
+                titleText = "数据同步设置",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -78,7 +81,12 @@ fun WebDavConfigScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
+                .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal, vertical = 8.dp)
         ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = HyperOs4Tokens.Shape.card,
+            ) {
             ListItem(
                 headlineContent = { Text("WebDAV参数配置") },
                 supportingContent = {
@@ -90,7 +98,8 @@ fun WebDavConfigScreen(
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 },
-                modifier = Modifier.clickable { showDialog = true }
+                onClick = { showDialog = true },
+                containerColor = LedgerUiTheme.colorScheme.surface,
             )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = d.spacingMd, vertical = d.spacingSm), thickness = 0.5.dp)
@@ -109,7 +118,8 @@ fun WebDavConfigScreen(
                 trailingContent = {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 },
-                modifier = Modifier.clickable { showIdentityDialog = true }
+                onClick = { showIdentityDialog = true },
+                containerColor = LedgerUiTheme.colorScheme.surface,
             )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = d.spacingMd, vertical = d.spacingSm), thickness = 0.5.dp)
@@ -197,11 +207,13 @@ fun WebDavConfigScreen(
                     Text("重置同步")
                 }
             }
+            }
         }
-    }
 
-    if (showDialog) {
+        // 弹层位于当前 Scaffold 内容作用域内，确保 Miuix host 可见，
+        // 同时保留 show=false 时的退出动画。
         WebDavConfigDialog(
+            show = showDialog,
             initialUrl = vm.webDavUrl,
             initialUser = vm.webDavUser,
             initialPass = vm.webDavPass,
@@ -212,28 +224,26 @@ fun WebDavConfigScreen(
             onDismiss = {
                 showDialog = false
                 vm.clearTestResult()
-            }
+            },
         )
-    }
 
-    if (showIdentityDialog) {
         SyncIdentityDialog(
+            show = showIdentityDialog,
             currentUsername = vm.syncUsername,
             currentPassword = vm.encryptionPassword,
             onSave = { username, password -> vm.updateSyncIdentity(username, password) },
             onClear = { vm.clearSyncIdentity() },
-            onDismiss = { showIdentityDialog = false }
+            onDismiss = { showIdentityDialog = false },
         )
-    }
 
-    if (showRebuildDialog) {
         AlertDialog(
+            show = showRebuildDialog,
             onDismissRequest = { showRebuildDialog = false },
             title = { Text("重置同步") },
             text = {
                 Text("将清除本设备在远程的批次文件，并从本机重新上传全部数据。\n\n" +
-                     "其他设备的数据不受影响，下次同步时将拉取本设备的新批次。\n\n" +
-                     "此操作不可撤销，确定继续？")
+                    "其他设备的数据不受影响，下次同步时将拉取本设备的新批次。\n\n" +
+                    "此操作不可撤销，确定继续？")
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -247,19 +257,22 @@ fun WebDavConfigScreen(
                 TextButton(onClick = { showRebuildDialog = false }) {
                     Text("取消")
                 }
-            }
+            },
         )
     }
 }
 
 @Composable
 private fun SyncIdentityDialog(
+    show: Boolean,
     currentUsername: String,
     currentPassword: String,
     onSave: (username: String, password: String) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    BackHandler(enabled = show, onBack = onDismiss)
+
     var username by remember { mutableStateOf(currentUsername) }
     var password by remember { mutableStateOf(currentPassword) }
     var confirmPassword by remember { mutableStateOf("") }
@@ -267,15 +280,18 @@ private fun SyncIdentityDialog(
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp).fillMaxWidth()
-            ) {
-                Text("同步身份", style = MaterialTheme.typography.headlineSmall)
+    OverlayDialog(
+        show = show,
+        title = "同步身份",
+        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        enableWindowDim = true,
+        onDismissRequest = onDismiss,
+        outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
+        insideMargin = DpSize(20.dp, 20.dp),
+        defaultWindowInsetsPadding = true,
+        renderInRootScaffold = false,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 OutlinedTextField(
@@ -373,7 +389,6 @@ private fun SyncIdentityDialog(
                         Text("保存")
                     }
                 }
-            }
         }
     }
 }
@@ -407,6 +422,7 @@ private fun SwitchSettingRow(
 
 @Composable
 private fun WebDavConfigDialog(
+    show: Boolean,
     initialUrl: String,
     initialUser: String,
     initialPass: String,
@@ -416,20 +432,25 @@ private fun WebDavConfigDialog(
     onTest: (url: String, user: String, pass: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    BackHandler(enabled = show, onBack = onDismiss)
+
     var url by remember { mutableStateOf(initialUrl) }
     var user by remember { mutableStateOf(initialUser) }
     var pass by remember { mutableStateOf(initialPass) }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp).fillMaxWidth()
-            ) {
-                Text("WebDAV参数配置", style = MaterialTheme.typography.headlineSmall)
+    OverlayDialog(
+        show = show,
+        title = "WebDAV参数配置",
+        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        enableWindowDim = true,
+        onDismissRequest = onDismiss,
+        outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
+        insideMargin = DpSize(20.dp, 20.dp),
+        defaultWindowInsetsPadding = true,
+        renderInRootScaffold = false,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 OutlinedTextField(
@@ -509,7 +530,6 @@ private fun WebDavConfigDialog(
                         Text("测试")
                     }
                 }
-            }
         }
     }
 }

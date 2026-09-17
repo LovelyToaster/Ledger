@@ -12,7 +12,6 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconBu
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -102,6 +101,7 @@ fun BudgetEditScreen(
         topBar = {
             TopAppBar(
                 title = { Text("预算管理", fontWeight = FontWeight.Bold) },
+                titleText = "预算管理",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -184,8 +184,8 @@ fun BudgetEditScreen(
         }
     }
 
-    if (pickerOpen) {
-        CategoryBudgetPickerDialog(
+    CategoryBudgetPickerDialog(
+            show = pickerOpen,
             categories = availableCategories,
             onDismiss = { pickerOpen = false },
             onSelect = { category ->
@@ -193,14 +193,14 @@ fun BudgetEditScreen(
                 editorTarget = BudgetEditorTarget(category, null)
             }
         )
-    }
 
-    editorTarget?.let { target ->
-        BudgetAmountDialog(
-            target = target,
+    BudgetAmountDialog(
+            show = editorTarget != null,
+            target = editorTarget ?: BudgetEditorTarget(null, null),
             onDismiss = { editorTarget = null },
             onSave = { amount ->
                 scope.launch {
+                    val target = editorTarget ?: return@launch
                     if (target.category == null) {
                         viewModel.saveOverallBudget(amount).join()
                     } else {
@@ -210,10 +210,9 @@ fun BudgetEditScreen(
                 }
             }
         )
-    }
 
-    deleteTarget?.let { budget ->
-        AlertDialog(
+    AlertDialog(
+            show = deleteTarget != null,
             onDismissRequest = { deleteTarget = null },
             title = { Text("删除分类预算？") },
             text = { Text("删除后不会删除账单记录，只会停止统计该分类预算。") },
@@ -221,7 +220,7 @@ fun BudgetEditScreen(
                 TextButton(
                     onClick = {
                         scope.launch {
-                            viewModel.clearBudget(budget).join()
+                            deleteTarget?.let { budget -> viewModel.clearBudget(budget).join() }
                             deleteTarget = null
                         }
                     }
@@ -231,7 +230,6 @@ fun BudgetEditScreen(
                 TextButton(onClick = { deleteTarget = null }) { Text("取消") }
             }
         )
-    }
 }
 
 @Composable
@@ -372,11 +370,13 @@ private fun CategoryBudgetManagementCard(
 
 @Composable
 private fun CategoryBudgetPickerDialog(
+    show: Boolean,
     categories: List<Category>,
     onDismiss: () -> Unit,
     onSelect: (Category) -> Unit
 ) {
     AlertDialog(
+        show = show,
         onDismissRequest = onDismiss,
         title = { Text("选择支出分类") },
         text = {
@@ -395,9 +395,8 @@ private fun CategoryBudgetPickerDialog(
                             leadingContent = {
                                 CategoryIcon(icon = category.icon, name = category.name, size = 36.dp)
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(category) },
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { onSelect(category) },
                         )
                     }
                 }
@@ -409,6 +408,7 @@ private fun CategoryBudgetPickerDialog(
 
 @Composable
 private fun BudgetAmountDialog(
+    show: Boolean,
     target: BudgetEditorTarget,
     onDismiss: () -> Unit,
     onSave: (Double) -> Unit
@@ -420,6 +420,7 @@ private fun BudgetAmountDialog(
     val title = target.category?.name ?: "总预算"
 
     AlertDialog(
+        show = show,
         onDismissRequest = onDismiss,
         title = { Text(if (target.budget == null) "设置$title" else "编辑$title") },
         text = {

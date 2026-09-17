@@ -67,13 +67,13 @@ fun ImportExportScreen(
     }
 
     // 导入结果弹窗
-    if (result != null) {
-        AlertDialog(
+    AlertDialog(
+            show = result != null,
             onDismissRequest = { viewModel.reset() },
             title = { Text("导入完成") },
             text = {
-                Text("成功导入 ${result!!.successCount} 条记录" +
-                        if (result!!.skippedCount > 0) "\n跳过 ${result!!.skippedCount} 条（分类不匹配）" else "")
+                Text("成功导入 ${result?.successCount ?: 0} 条记录" +
+                        if ((result?.skippedCount ?: 0) > 0) "\n跳过 ${result?.skippedCount ?: 0} 条（分类不匹配）" else "")
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.reset() }) {
@@ -81,25 +81,23 @@ fun ImportExportScreen(
                 }
             }
         )
-    }
 
     // 错误弹窗
-    if (error != null) {
-        AlertDialog(
+    AlertDialog(
+            show = error != null,
             onDismissRequest = { viewModel.reset() },
             title = { Text(if (restoreSuccess) "还原完成" else "操作失败") },
-            text = { Text(error!!) },
+            text = { Text(error ?: "") },
             confirmButton = {
                 TextButton(onClick = { viewModel.reset() }) {
                     Text("确定")
                 }
             }
         )
-    }
 
     // 还原成功弹窗（需重启）
-    if (restoreSuccess) {
-        AlertDialog(
+    AlertDialog(
+            show = restoreSuccess,
             onDismissRequest = { },
             title = { Text("还原完成") },
             text = {
@@ -118,11 +116,10 @@ fun ImportExportScreen(
                 }
             }
         )
-    }
 
     // 解析预览弹窗
-    if (preview != null) {
-        AlertDialog(
+    AlertDialog(
+            show = preview != null,
             onDismissRequest = { if (!isImporting) viewModel.reset() },
             title = { Text(if (isImporting) "导入中" else "导入预览") },
             text = {
@@ -139,15 +136,15 @@ fun ImportExportScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     } else {
-                        Text("文件中共 ${preview!!.totalRows} 条记录")
+                        Text("文件中共 ${preview?.totalRows ?: 0} 条记录")
                         Spacer(Modifier.height(8.dp))
-                        Text("支出: ${preview!!.expenseCount} 条")
-                        Text("收入: ${preview!!.incomeCount} 条")
+                        Text("支出: ${preview?.expenseCount ?: 0} 条")
+                        Text("收入: ${preview?.incomeCount ?: 0} 条")
                         Spacer(Modifier.height(4.dp))
-                        Text("分类匹配成功: ${preview!!.matchedRows} 条",
+                        Text("分类匹配成功: ${preview?.matchedRows ?: 0} 条",
                             color = LedgerUiTheme.colorScheme.primary)
-                        if (preview!!.unmatchedRows > 0) {
-                            Text("无法匹配: ${preview!!.unmatchedRows} 条（将跳过）",
+                        if ((preview?.unmatchedRows ?: 0) > 0) {
+                            Text("无法匹配: ${preview?.unmatchedRows ?: 0} 条（将跳过）",
                                 color = LedgerUiTheme.colorScheme.error)
                         }
                         Spacer(Modifier.height(12.dp))
@@ -172,12 +169,12 @@ fun ImportExportScreen(
                 }
             }
         )
-    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("导入导出") },
+                titleText = "导入导出",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")

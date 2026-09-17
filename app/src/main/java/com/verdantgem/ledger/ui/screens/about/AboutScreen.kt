@@ -8,7 +8,6 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -22,21 +21,26 @@ import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.BuildConfig
 import com.verdantgem.ledger.ui.theme.dimens
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 @Composable
 fun AboutScreen(
     contentBottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     onNavigateToSettings: () -> Unit
 ) {
     val d = MaterialTheme.dimens
+    val topAppBarScrollBehavior = MiuixScrollBehavior()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("关于", fontWeight = FontWeight.Bold) },
+                title = { },
+                largeTitleText = "关于",
+                scrollBehavior = topAppBarScrollBehavior,
                 windowInsets = WindowInsets.statusBars
             )
         },
@@ -46,9 +50,10 @@ fun AboutScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = d.spacingMd)
-                .padding(bottom = contentBottomPadding),
+                .padding(bottom = contentBottomPadding)
+                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             
@@ -82,7 +87,7 @@ fun AboutScreen(
                     headlineContent = { Text("设置", fontWeight = FontWeight.Bold) },
                     leadingContent = { Icon(Icons.Default.Settings, contentDescription = null) },
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                    modifier = Modifier.clickable { onNavigateToSettings() }
+                    onClick = onNavigateToSettings
                 )
             }
 
