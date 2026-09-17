@@ -7,11 +7,13 @@ import java.util.*
 
 @Composable
 fun DateTimePickerDialog(
+    show: Boolean = true,
     initialDate: Long,
     onConfirm: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
     LedgerMiuixDateTimePickerDialog(
+        show = show,
         initialDate = initialDate,
         onConfirm = onConfirm,
         onDismiss = onDismiss,

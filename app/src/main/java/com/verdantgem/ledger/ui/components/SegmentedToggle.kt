@@ -2,21 +2,21 @@ package com.verdantgem.ledger.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.wrapContentWidth
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -41,31 +41,44 @@ fun SegmentedToggle(
     fontSize: TextUnit = 11.sp,
     fillWidth: Boolean = false,
 ) {
-    Row(
+    val widthModifier = if (fillWidth) {
+        Modifier.fillMaxWidth()
+    } else {
+        Modifier.wrapContentWidth()
+    }
+    LedgerMiuixSurface(
         modifier = modifier
             .height(height)
-            .clip(RoundedCornerShape(height / 2))
-            .background(MiuixTheme.colorScheme.surfaceVariant),
-        verticalAlignment = Alignment.CenterVertically
+            .then(widthModifier),
+        cornerRadius = height / 2,
+        // HyperOS4 的紧凑切换只绘制选中胶囊，未选中区域保持页面底色，
+        // 避免整个标题栏/明细行被一层灰色外壳撑满。
+        color = Color.Transparent,
+        contentColor = MiuixTheme.colorScheme.onSurfaceSecondary,
     ) {
-        ToggleSegment(
-            modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
-            label = leftLabel,
-            selected = !isRightSelected,
-            onClick = { onSelect(false) },
-            height = height,
-            minWidth = segmentMinWidth,
-            fontSize = fontSize
-        )
-        ToggleSegment(
-            modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
-            label = rightLabel,
-            selected = isRightSelected,
-            onClick = { onSelect(true) },
-            height = height,
-            minWidth = segmentMinWidth,
-            fontSize = fontSize
-        )
+        Row(
+            modifier = if (fillWidth) Modifier.fillMaxSize() else Modifier.wrapContentWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ToggleSegment(
+                modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
+                label = leftLabel,
+                selected = !isRightSelected,
+                onClick = { onSelect(false) },
+                height = height,
+                minWidth = segmentMinWidth,
+                fontSize = fontSize
+            )
+            ToggleSegment(
+                modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
+                label = rightLabel,
+                selected = isRightSelected,
+                onClick = { onSelect(true) },
+                height = height,
+                minWidth = segmentMinWidth,
+                fontSize = fontSize
+            )
+        }
     }
 }
 
@@ -90,22 +103,24 @@ private fun ToggleSegment(
         animationSpec = tween(150),
         label = "segmentFg"
     )
-    Box(
+    LedgerMiuixSurface(
+        onClick = { if (!selected) onClick() },
         modifier = modifier
             .padding(2.dp)
             .defaultMinSize(minWidth = minWidth)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape((height - 4.dp) / 2))
-            .background(background)
-            .clickable { if (!selected) onClick() },
-        contentAlignment = Alignment.Center
+            .fillMaxHeight(),
+        cornerRadius = (height - 4.dp) / 2,
+        color = background,
+        contentColor = contentColor,
     ) {
-        Text(
-            text = label,
-            fontSize = fontSize,
-            color = contentColor,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                fontSize = fontSize,
+                color = contentColor,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        }
     }
 }

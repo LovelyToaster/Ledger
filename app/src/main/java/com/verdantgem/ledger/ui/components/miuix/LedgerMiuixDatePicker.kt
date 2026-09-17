@@ -1,5 +1,6 @@
 package com.verdantgem.ledger.ui.components.miuix
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -20,10 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
 import java.util.Calendar
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -31,16 +36,19 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Remove
 
 /**
- * Miuix calendar dialog. Miuix 0.8.8 does not expose a date picker, so the
+ * Miuix calendar dialog. Miuix 0.9.4-rc01 does not expose a date picker, so the
  * calendar grid is kept in Ledger and its container/actions use Miuix.
  */
 @Composable
 fun LedgerMiuixDatePickerDialog(
+    show: Boolean = true,
     initialDate: Long,
     onConfirm: (Long) -> Unit,
     onDismiss: () -> Unit,
     title: String = "选择日期",
 ) {
+    BackHandler(enabled = show, onBack = onDismiss)
+
     val initial = remember(initialDate) {
         Calendar.getInstance().apply { timeInMillis = initialDate }
     }
@@ -48,10 +56,20 @@ fun LedgerMiuixDatePickerDialog(
     var displayedMonth by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.MONTH)) }
     var selectedDay by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.DAY_OF_MONTH)) }
 
-    LedgerMiuixAlertDialog(
+    OverlayDialog(
+        show = show,
+        title = title,
+        backgroundColor = MiuixTheme.colorScheme.surface,
+        enableWindowDim = true,
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
-        text = {
+        outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
+        insideMargin = DpSize(20.dp, 20.dp),
+        defaultWindowInsetsPadding = true,
+        // AddRecordScreen 的内容仍由手动布局控制；使用当前最小 Miuix
+        // Scaffold host 承载弹层，避免投递到外层 root host。
+        renderInRootScaffold = false,
+    ) {
+        Column {
             LedgerMiuixCalendar(
                 year = displayedYear,
                 month = displayedMonth,
@@ -69,16 +87,18 @@ fun LedgerMiuixDatePickerDialog(
                 },
                 onDaySelected = { selectedDay = it },
             )
-        },
-        dismissButton = {
-            LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
-        },
-        confirmButton = {
-            LedgerMiuixTextButton(onClick = {
-                onConfirm(localDateMillis(displayedYear, displayedMonth, selectedDay))
-            }) { Text("确定") }
-        },
-    )
+            Spacer(modifier = Modifier.size(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
+                LedgerMiuixTextButton(onClick = {
+                    onConfirm(localDateMillis(displayedYear, displayedMonth, selectedDay))
+                }) { Text("确定") }
+            }
+        }
+    }
 }
 
 @Composable
@@ -187,10 +207,13 @@ private fun BoxedDayCell(
 
 @Composable
 fun LedgerMiuixDateTimePickerDialog(
+    show: Boolean = true,
     initialDate: Long,
     onConfirm: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    BackHandler(enabled = show, onBack = onDismiss)
+
     var showTime by remember(initialDate) { mutableIntStateOf(0) }
     val initial = remember(initialDate) {
         Calendar.getInstance().apply { timeInMillis = initialDate }
@@ -201,11 +224,34 @@ fun LedgerMiuixDateTimePickerDialog(
     var selectedHour by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.HOUR_OF_DAY)) }
     var selectedMinute by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.MINUTE)) }
 
-    if (showTime == 0) {
-        LedgerMiuixAlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text("选择日期", fontWeight = FontWeight.Bold) },
-            text = {
+    LaunchedEffect(show, initialDate) {
+        val current = Calendar.getInstance().apply { timeInMillis = initialDate }
+        if (show) {
+            selectedDate = current.get(Calendar.DAY_OF_MONTH)
+            selectedYear = current.get(Calendar.YEAR)
+            selectedMonth = current.get(Calendar.MONTH)
+            selectedHour = current.get(Calendar.HOUR_OF_DAY)
+            selectedMinute = current.get(Calendar.MINUTE)
+        } else {
+            showTime = 0
+        }
+    }
+
+    OverlayDialog(
+        show = show,
+        title = if (showTime == 0) "选择日期" else "选择时间",
+        backgroundColor = MiuixTheme.colorScheme.surface,
+        enableWindowDim = true,
+        onDismissRequest = onDismiss,
+        outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
+        insideMargin = DpSize(20.dp, 20.dp),
+        defaultWindowInsetsPadding = true,
+        // AddRecordScreen 的内容仍由手动布局控制；使用当前最小 Miuix
+        // Scaffold host 承载弹层，避免投递到外层 root host。
+        renderInRootScaffold = false,
+    ) {
+        Column {
+            if (showTime == 0) {
                 LedgerMiuixCalendar(
                     year = selectedYear,
                     month = selectedMonth,
@@ -221,35 +267,30 @@ fun LedgerMiuixDateTimePickerDialog(
                     },
                     onDaySelected = { selectedDate = it },
                 )
-            },
-            dismissButton = {
-                LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
-            },
-            confirmButton = {
-                LedgerMiuixTextButton(onClick = { showTime = 1 }) { Text("下一步") }
-            },
-        )
-    } else {
-        LedgerMiuixAlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text("选择时间", fontWeight = FontWeight.Bold) },
-            text = {
+            } else {
                 TimeSelector(
                     hour = selectedHour,
                     minute = selectedMinute,
                     onHourChange = { selectedHour = it },
                     onMinuteChange = { selectedMinute = it },
                 )
-            },
-            dismissButton = {
-                LedgerMiuixTextButton(onClick = { showTime = 0 }) { Text("上一步") }
-            },
-            confirmButton = {
-                LedgerMiuixTextButton(onClick = {
-                    onConfirm(localDateTimeMillis(selectedYear, selectedMonth, selectedDate, selectedHour, selectedMinute))
-                }) { Text("确认") }
-            },
-        )
+            }
+            Spacer(modifier = Modifier.size(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                if (showTime == 0) {
+                    LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
+                    LedgerMiuixTextButton(onClick = { showTime = 1 }) { Text("下一步") }
+                } else {
+                    LedgerMiuixTextButton(onClick = { showTime = 0 }) { Text("上一步") }
+                    LedgerMiuixTextButton(onClick = {
+                        onConfirm(localDateTimeMillis(selectedYear, selectedMonth, selectedDate, selectedHour, selectedMinute))
+                    }) { Text("确认") }
+                }
+            }
+        }
     }
 }
 

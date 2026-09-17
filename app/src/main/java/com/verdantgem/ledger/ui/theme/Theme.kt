@@ -266,7 +266,6 @@ fun LedgerTheme(
 
     CompositionLocalProvider(
         LocalDimens provides Dimens(),
-        LocalWindowSize provides rememberWindowSizeClass(),
         LocalLedgerColors provides if (darkTheme) DarkLedgerColors else LightLedgerColors,
         LocalLedgerUiColorScheme provides palette,
     ) {
