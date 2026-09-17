@@ -193,7 +193,17 @@ class LedgerRepository @Inject constructor(
     }
 
     suspend fun saveRecordWithFallback(amount: Double, note: String, categoryNameInput: String?, isIncome: Boolean, addressResult: AddressResult? = null, billDate: Long = System.currentTimeMillis()): Boolean {
-        val cat = categoryNameInput?.let { categoryDao.getCategoryByName(it) } ?: return false
+        val requestedCategory = categoryNameInput
+            ?.takeIf { it.isNotBlank() }
+            ?.let { categoryDao.getCategoryByName(it) }
+            ?.takeIf { it.isIncome == isIncome }
+        val compatibleCategories = categoryDao.getAllCategoriesList()
+            .filter { it.isIncome == isIncome }
+        val cat = requestedCategory
+            ?: compatibleCategories.firstOrNull { !isIncome && it.name == "其他" && it.parentName == null }
+            ?: compatibleCategories.firstOrNull { it.parentName == null }
+            ?: compatibleCategories.firstOrNull()
+            ?: return false
         val id = recordDao.insertRecord(Record(
             amount = amount,
             note = note,

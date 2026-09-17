@@ -4,10 +4,11 @@ import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,9 +33,8 @@ import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.IconPickerDialog
 import com.verdantgem.ledger.ui.components.SegmentedToggle
-import com.verdantgem.ledger.ui.theme.WindowWidth
+import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import com.verdantgem.ledger.ui.theme.dimens
-import com.verdantgem.ledger.ui.theme.windowSize
 
 @Composable
 fun CategoryEditScreen(
@@ -53,12 +53,8 @@ fun CategoryEditScreen(
     var currentTabIsIncome by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     val d = MaterialTheme.dimens
-    val windowSize = MaterialTheme.windowSize
-    val gridColumns = when (windowSize.width) {
-        WindowWidth.COMPACT -> 4
-        WindowWidth.MEDIUM -> 5
-        WindowWidth.EXPANDED -> 6
-    }
+    // 当前版本只校准手机布局；暂不引入窗口宽度分支。
+    val gridColumns = 4
 
     val filteredCategories = remember(categories, currentTabIsIncome) {
         categories.filter { it.isIncome == currentTabIsIncome }
@@ -74,49 +70,47 @@ fun CategoryEditScreen(
     // 注意：展开状态不在此处重置，由外部导航进入时由调用方主动 resetExpandState()
     // 从子页面（详情/提示词/品牌）返回时，状态保持不丢失
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(LedgerUiTheme.colorScheme.surface)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                centerComposableTitle = true,
+                title = {
+                    Box(
+                        modifier = Modifier.offset(y = (-4).dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SegmentedToggle(
+                            leftLabel = "支出",
+                            rightLabel = "收入",
+                            isRightSelected = currentTabIsIncome,
+                            onSelect = { currentTabIsIncome = it },
+                            height = 32.dp,
+                            segmentMinWidth = 58.dp,
+                            fontSize = 14.sp,
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showResetConfirm = true }) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "重置",
+                            tint = LedgerUiTheme.colorScheme.error
+                        )
+                    }
                 }
-                Row(
-                    modifier = Modifier
-                        .widthIn(min = 130.dp, max = 200.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SegmentedToggle(
-                        leftLabel = "支出",
-                        rightLabel = "收入",
-                        isRightSelected = currentTabIsIncome,
-                        onSelect = { currentTabIsIncome = it },
-                        modifier = Modifier.weight(1f),
-                        height = 36.dp,
-                        fontSize = 14.sp
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                IconButton(onClick = { showResetConfirm = true }) {
-                Icon(
-                    Icons.Default.Refresh,
-                    contentDescription = "重置",
-                    tint = LedgerUiTheme.colorScheme.error
-                )
-            }
-        }
-
+            )
+        },
+        containerColor = LedgerUiTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -156,10 +150,8 @@ fun CategoryEditScreen(
                 )
             }
         }
-    }
-
-    if (showAddDialog) {
         AlertDialog(
+            show = showAddDialog,
             onDismissRequest = {
                 newIcon = "default_icon"
                 showAddDialog = false
@@ -175,9 +167,14 @@ fun CategoryEditScreen(
                         singleLine = true
                     )
                     Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        onClick = { showIconPicker = true },
+                        shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
+                        color = Color.Transparent,
+                    ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable { showIconPicker = true }.padding(4.dp)
+                        modifier = Modifier.padding(4.dp)
                     ) {
                         CategoryIcon(
                             icon = newIcon,
@@ -186,6 +183,7 @@ fun CategoryEditScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("选择图标", color = LedgerUiTheme.colorScheme.primary)
+                    }
                     }
                 }
             },
@@ -206,19 +204,17 @@ fun CategoryEditScreen(
                 }) { Text("取消") }
             }
         )
-    }
 
-    if (showIconPicker) {
         IconPickerDialog(
+            show = showIconPicker,
             currentIcon = newIcon,
             categoryName = newName.ifBlank { "新分类" },
             onIconSelected = { newIcon = it; showIconPicker = false },
             onDismiss = { showIconPicker = false }
         )
-    }
 
-    if (showResetConfirm) {
         AlertDialog(
+            show = showResetConfirm,
             onDismissRequest = { showResetConfirm = false },
             title = { Text("重置分类") },
             text = { Text("将重置所有分类到默认设置，确定要重置吗？") },
@@ -338,8 +334,8 @@ fun CategoryGroup(
         }
     }
 
-    if (showAddSubDialog) {
-        AlertDialog(
+    AlertDialog(
+            show = showAddSubDialog,
             onDismissRequest = { showAddSubDialog = false },
             title = { Text("添加子分类到 ${parent.name}") },
             text = {
@@ -363,10 +359,9 @@ fun CategoryGroup(
                 TextButton(onClick = { showAddSubDialog = false }) { Text("取消") }
             }
         )
-    }
 
-    if (showDeleteConfirm) {
-        AlertDialog(
+    AlertDialog(
+            show = showDeleteConfirm,
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("删除分类") },
             text = { Text("确定要删除「${parent.name}」及其所有子分类吗？") },
@@ -382,27 +377,30 @@ fun CategoryGroup(
                 TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
             }
         )
-    }
 }
 
 @Composable
 fun AddCategoryItem(onClick: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-            .padding(8.dp)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .background(LedgerUiTheme.colorScheme.surfaceVariant, CircleShape),
-            contentAlignment = Alignment.Center
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(8.dp)
         ) {
-            Icon(Icons.Default.Add, contentDescription = "添加", tint = LedgerUiTheme.colorScheme.primary)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(LedgerUiTheme.colorScheme.surfaceVariant, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "添加", tint = LedgerUiTheme.colorScheme.primary)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("添加", fontSize = 11.sp, color = LedgerUiTheme.colorScheme.primary)
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text("添加", fontSize = 11.sp, color = LedgerUiTheme.colorScheme.primary)
     }
 }

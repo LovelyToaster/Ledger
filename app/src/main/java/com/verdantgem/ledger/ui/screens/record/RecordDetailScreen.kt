@@ -10,6 +10,9 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,8 +37,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.data.model.Record
@@ -154,6 +155,7 @@ fun RecordDetailScreen(
         topBar = {
             TopAppBar(
                 title = { Text("账单详情") },
+                titleText = "账单详情",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -201,17 +203,10 @@ fun RecordDetailScreen(
                                     )
                                 }
                             }
-                            IconButton(
+                            DetailEditAction(
                                 onClick = { viewModel.showCategoryPickerDialog() },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = "修改类别",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = LedgerUiTheme.colorScheme.primary
-                                )
-                            }
+                                contentDescription = "修改类别"
+                            )
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 0.5.dp)
 
@@ -228,17 +223,10 @@ fun RecordDetailScreen(
                                 valueColor = if (isIncome) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.error,
                                 modifier = Modifier.weight(1f)
                             )
-                            IconButton(
+                            DetailEditAction(
                                 onClick = { viewModel.showAmountEditDialog() },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = "修改金额",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = LedgerUiTheme.colorScheme.primary
-                                )
-                            }
+                                contentDescription = "修改金额"
+                            )
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 0.5.dp)
 
@@ -253,17 +241,10 @@ fun RecordDetailScreen(
                                 value = formatDateTime(currentRecord.date),
                                 modifier = Modifier.weight(1f)
                             )
-                            IconButton(
+                            DetailEditAction(
                                 onClick = { viewModel.showDatePickerDialog() },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = "修改账单时间",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = LedgerUiTheme.colorScheme.primary
-                                )
-                            }
+                                contentDescription = "修改账单时间"
+                            )
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 0.5.dp)
                         DetailItem(
@@ -289,17 +270,10 @@ fun RecordDetailScreen(
                                 value = currentRecord.note.ifEmpty { "无备注" },
                                 modifier = Modifier.weight(1f)
                             )
-                            IconButton(
+                            DetailEditAction(
                                 onClick = { viewModel.showNoteEditDialog() },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = "修改备注",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = LedgerUiTheme.colorScheme.primary
-                                )
-                            }
+                                contentDescription = "修改备注"
+                            )
                         }
                     }
                 }
@@ -309,19 +283,20 @@ fun RecordDetailScreen(
                 Text("未找到该账单记录")
             }
         }
-    }
+        if (currentRecord != null) {
+            DateTimePickerDialog(
+                show = showDatePicker,
+                initialDate = currentRecord.date,
+                onConfirm = { viewModel.updateBillDate(it) },
+                onDismiss = { viewModel.dismissDatePicker() }
+            )
+        }
 
-    if (showDatePicker && currentRecord != null) {
-        DateTimePickerDialog(
-            initialDate = currentRecord.date,
-            onConfirm = { viewModel.updateBillDate(it) },
-            onDismiss = { viewModel.dismissDatePicker() }
-        )
-    }
-
-    if (showNoteEditDialog && currentRecord != null) {
-        var noteText by remember(currentRecord) { mutableStateOf(currentRecord.note) }
+        var noteText by remember(currentRecord?.id, currentRecord?.note) {
+            mutableStateOf(currentRecord?.note.orEmpty())
+        }
         AlertDialog(
+            show = showNoteEditDialog && currentRecord != null,
             onDismissRequest = { viewModel.dismissNoteEditDialog() },
             title = { Text("编辑备注") },
             text = {
@@ -344,21 +319,26 @@ fun RecordDetailScreen(
                 }
             }
         )
-    }
 
-    if (showCategoryPicker && currentRecord != null) {
-        val currentCat = allCategories.find { it.name == currentRecord.categoryName }
-        Dialog(
-            onDismissRequest = { viewModel.dismissCategoryPickerDialog() },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier
-                    .fillMaxWidth(0.95f)
-                    .wrapContentHeight()
+        if (currentRecord != null) {
+            val currentCat = allCategories.find { it.name == currentRecord.categoryName }
+            BackHandler(enabled = showCategoryPicker) {
+                viewModel.dismissCategoryPickerDialog()
+            }
+            LedgerMiuixFloatingSheet(
+                show = showCategoryPicker,
+                backgroundColor = LedgerUiTheme.colorScheme.surface,
+                onDismissRequest = { viewModel.dismissCategoryPickerDialog() },
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    LedgerMiuixFloatingSheetHeader(
+                        title = "选择分类",
+                        endAction = {
+                            TextButton(onClick = { viewModel.dismissCategoryPickerDialog() }) {
+                                Text("完成")
+                            }
+                        },
+                    )
                     QuickCategoryPicker(
                         categories = allCategories,
                         selectedCategory = currentRecord.categoryName,
@@ -366,17 +346,17 @@ fun RecordDetailScreen(
                         onCategoryChange = { name ->
                             viewModel.updateCategory(name)
                         },
-                        onDismiss = { viewModel.dismissCategoryPickerDialog() }
                     )
                 }
             }
         }
-    }
 
-    if (showAmountEditDialog && currentRecord != null) {
-        var amountText by remember(currentRecord) { mutableStateOf(currentRecord.amount.toString()) }
+        var amountText by remember(currentRecord?.id, currentRecord?.amount) {
+            mutableStateOf(currentRecord?.amount?.toString().orEmpty())
+        }
         var amountError by remember { mutableStateOf(false) }
         AlertDialog(
+            show = showAmountEditDialog && currentRecord != null,
             onDismissRequest = { viewModel.dismissAmountEditDialog() },
             title = { Text("编辑金额") },
             text = {
@@ -412,6 +392,28 @@ fun RecordDetailScreen(
                     Text("取消")
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun DetailEditAction(
+    onClick: () -> Unit,
+    contentDescription: String,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier,
+        backgroundColor = Color.Transparent,
+        cornerRadius = 12.dp,
+        minWidth = 40.dp,
+        minHeight = 40.dp,
+    ) {
+        Icon(
+            imageVector = Icons.Default.Edit,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(18.dp),
+            tint = LedgerUiTheme.colorScheme.primary,
         )
     }
 }

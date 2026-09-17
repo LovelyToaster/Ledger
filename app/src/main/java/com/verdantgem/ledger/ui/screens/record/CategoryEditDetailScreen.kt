@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.IconPickerDialog
+import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 
 @Composable
 fun CategoryEditDetailScreen(
@@ -63,6 +64,7 @@ fun CategoryEditDetailScreen(
             TopAppBar(
                 windowInsets = WindowInsets.statusBars,
                 title = { Text("编辑分类") },
+                titleText = "编辑分类",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -81,8 +83,7 @@ fun CategoryEditDetailScreen(
         },
         bottomBar = {
             Surface(
-                tonalElevation = 12.dp,
-                shadowElevation = 24.dp,
+                shadowElevation = HyperOs4Tokens.Elevation.floatingBar,
                 color = LedgerUiTheme.colorScheme.surface
             ) {
                 Button(
@@ -96,7 +97,7 @@ fun CategoryEditDetailScreen(
                         .fillMaxWidth()
                         .padding(16.dp)
                         .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
                     enabled = name.isNotBlank()
                 ) {
                     Text("保存", style = MaterialTheme.typography.titleMedium)
@@ -139,7 +140,7 @@ fun CategoryEditDetailScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 onClick = { showIconPicker = true },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
                 color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -171,21 +172,20 @@ fun CategoryEditDetailScreen(
                 }
             }
 
-            if (showIconPicker) {
-                IconPickerDialog(
-                    currentIcon = icon,
-                    categoryName = name.ifBlank { category.name },
-                    onIconSelected = { icon = it; showIconPicker = false },
-                    onDismiss = { showIconPicker = false }
-                )
-            }
+            IconPickerDialog(
+                show = showIconPicker,
+                currentIcon = icon,
+                categoryName = name.ifBlank { category.name },
+                onIconSelected = { icon = it; showIconPicker = false },
+                onDismiss = { showIconPicker = false }
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             // ========== 提示词管理入口 ==========
             Surface(
                 onClick = { onNavigateToPrompts(category.id) },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
                 color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -225,7 +225,7 @@ fun CategoryEditDetailScreen(
             // ========== 关联品牌入口 ==========
             Surface(
                 onClick = { onNavigateToBrands(category.id) },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
                 color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -264,8 +264,8 @@ fun CategoryEditDetailScreen(
         }
     }
 
-    if (showDeleteConfirm) {
-        AlertDialog(
+    AlertDialog(
+            show = showDeleteConfirm,
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("删除分类") },
             text = { Text("确定要删除「${category.name}」吗？") },
@@ -284,5 +284,4 @@ fun CategoryEditDetailScreen(
                 }
             }
         )
-    }
 }

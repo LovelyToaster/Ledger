@@ -1,50 +1,56 @@
 package com.verdantgem.ledger.ui.components
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import androidx.activity.compose.BackHandler
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 
 @Composable
 fun IconPickerDialog(
+    show: Boolean = true,
     currentIcon: String,
     categoryName: String,
     onIconSelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    BackHandler(enabled = show, onBack = onDismiss)
+
     val allKeys = remember {
         listOf("") + ICON_MAP.keys.sorted()
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text(
-                    text = "选择图标",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 16.dp)
+    LedgerMiuixFloatingSheet(
+        show = show,
+        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        enableWindowDim = true,
+        onDismissRequest = onDismiss,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                LedgerMiuixFloatingSheetHeader(
+                    title = "选择图标",
+                    endAction = {
+                        TextButton(onClick = onDismiss) {
+                            Text("取消")
+                        }
+                    },
                 )
 
                 LazyVerticalGrid(
@@ -63,67 +69,59 @@ fun IconPickerDialog(
                             currentIcon == key
                         }
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
+                        Surface(
+                            onClick = {
                                     if (isNoIcon) {
                                         onIconSelected("default_icon")
                                     } else {
                                         onIconSelected(key)
                                     }
                                     onDismiss()
-                                }
-                                .background(
-                                    if (isSelected) LedgerUiTheme.colorScheme.primaryContainer
-                                    else Color.Transparent
-                                )
-                                .padding(4.dp)
+                                },
+                            shape = RoundedCornerShape(24.dp),
+                            color = if (isSelected) {
+                                LedgerUiTheme.colorScheme.surfaceVariant
+                            } else {
+                                Color.Transparent
+                            },
+                            modifier = Modifier.padding(2.dp),
                         ) {
-                            if (isNoIcon) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(CircleShape)
-                                        .background(LedgerUiTheme.colorScheme.surfaceVariant),
-                                    contentAlignment = Alignment.Center
-                                ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(4.dp),
+                            ) {
+                                if (isNoIcon) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .background(LedgerUiTheme.colorScheme.surfaceVariant, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = categoryName.take(1),
+                                            color = LedgerUiTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp
+                                        )
+                                    }
                                     Text(
-                                        text = categoryName.take(1),
+                                        text = "无图标",
+                                        fontSize = 10.sp,
                                         color = LedgerUiTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp
+                                        textAlign = TextAlign.Center
+                                    )
+                                } else {
+                                    CategoryIcon(
+                                        icon = key,
+                                        name = key,
+                                        size = 48.dp
                                     )
                                 }
-                                Text(
-                                    text = "无图标",
-                                    fontSize = 10.sp,
-                                    color = LedgerUiTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            } else {
-                                CategoryIcon(
-                                    icon = key,
-                                    name = key,
-                                    size = 48.dp
-                                )
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text("取消")
-                    }
-                }
             }
         }
-    }
 }

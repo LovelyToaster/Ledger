@@ -13,9 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
@@ -31,6 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -50,9 +50,12 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.verdantgem.ledger.ui.theme.LedgerTheme
 import com.verdantgem.ledger.ui.theme.ThemeMode
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingNavigationBar
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingNavigationItem
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixNavigationBar
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixNavigationItem
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Info
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import com.verdantgem.ledger.ui.AppTransitions
@@ -65,12 +68,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            val settingsViewModel: SettingsViewModel = hiltViewModel()
-            val categoryViewModel: CategoryViewModel = hiltViewModel()
-            val themeMode by settingsViewModel.themeMode
-            val categories by categoryViewModel.allCategories.collectAsState()
-            
-            LedgerTheme(themeMode = themeMode) {
+            // Miuix 0.9.4 的弹层使用 Navigation Event API；项目当前仍以
+            // Activity BackHandler 为返回键入口，因此提供独立 root dispatcher。
+            val navigationEventOwner = rememberNavigationEventDispatcherOwner(parent = null)
+            CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides navigationEventOwner) {
+                val settingsViewModel: SettingsViewModel = hiltViewModel()
+                val categoryViewModel: CategoryViewModel = hiltViewModel()
+                val themeMode by settingsViewModel.themeMode
+                val categories by categoryViewModel.allCategories.collectAsState()
+
+                LedgerTheme(themeMode = themeMode) {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
@@ -79,9 +86,11 @@ class MainActivity : ComponentActivity() {
                 val selectedBottomRoute = remember { mutableStateOf("dashboard") }
                 val pendingBottomRoute = remember { mutableStateOf<String?>(null) }
                 val isQuickRecordOpen = remember { mutableStateOf(false) }
+                val isStatisticsDatePickerOpen = remember { mutableStateOf(false) }
                 val density = LocalDensity.current
                 val showBottomBar = currentRoute in listOf("dashboard", "statistics", "about") &&
-                    !isQuickRecordOpen.value
+                    !isQuickRecordOpen.value &&
+                    !isStatisticsDatePickerOpen.value
 
                 LaunchedEffect(currentRoute) {
                     if (currentRoute in listOf("dashboard", "statistics", "about")) {
@@ -215,8 +224,11 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("statistics") { 
-                            com.verdantgem.ledger.ui.screens.statistics.StatisticsScreen(
+                                com.verdantgem.ledger.ui.screens.statistics.StatisticsScreen(
                                 contentBottomPadding = bottomBarPadding.calculateBottomPadding(),
+                                onDatePickerVisibilityChanged = { visible ->
+                                    isStatisticsDatePickerOpen.value = visible
+                                },
                                 onNavigateToCategoryRecords = { name, isParent, start, end, isIncome ->
                                     val encodedName = URLEncoder.encode(name, "UTF-8")
                                     navController.navigate("category_records/$encodedName/$isParent/$start/$end/$isIncome")
@@ -305,7 +317,7 @@ class MainActivity : ComponentActivity() {
                                     .fillMaxWidth()
                                     .onSizeChanged { bottomSlotPx.value = it.height }
                             ) {
-                                FloatingBottomBar(
+                                BottomNavigationBar(
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                     currentRoute = selectedBottomRoute.value,
                                     onNavigate = { route ->
@@ -324,34 +336,44 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun FloatingBottomBar(
+private fun BottomNavigationBar(
     modifier: Modifier = Modifier,
     currentRoute: String?,
     onNavigate: (String) -> Unit
 ) {
-    LedgerMiuixFloatingNavigationBar(
-        modifier = modifier.padding(horizontal = 16.dp),
+    LedgerMiuixNavigationBar(
+        modifier = modifier,
+        selectedIndex = when (currentRoute) {
+            "statistics" -> 1
+            "about" -> 2
+            else -> 0
+        },
+        itemCount = 3,
     ) {
-        LedgerMiuixFloatingNavigationItem(
-            icon = Icons.Default.Home,
+        LedgerMiuixNavigationItem(
+            icon = MiuixIcons.Home,
             label = "总览",
             selected = currentRoute == "dashboard",
             onClick = { onNavigate("dashboard") },
         )
-        LedgerMiuixFloatingNavigationItem(
-            icon = Icons.Default.DateRange,
+        LedgerMiuixNavigationItem(
+            // Miuix's extended set has list/report glyphs but no chart glyph;
+            // the project already includes Material's extended icon set, so use
+            // its semantic bar-chart icon instead of a misleading list icon.
+            icon = Icons.Filled.BarChart,
             label = "统计",
             selected = currentRoute == "statistics",
             onClick = { onNavigate("statistics") },
         )
-        LedgerMiuixFloatingNavigationItem(
-            icon = Icons.Default.Info,
+        LedgerMiuixNavigationItem(
+            icon = MiuixIcons.Info,
             label = "关于",
             selected = currentRoute == "about",
             onClick = { onNavigate("about") },

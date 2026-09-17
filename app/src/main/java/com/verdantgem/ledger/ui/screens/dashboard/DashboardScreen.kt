@@ -1,5 +1,6 @@
 package com.verdantgem.ledger.ui.screens.dashboard
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
+import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
@@ -15,7 +16,8 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingActionButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
-import androidx.compose.animation.core.FastOutSlowInEasing
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,13 +25,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -37,7 +39,11 @@ import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.MaterialTheme
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
+import top.yukonga.miuix.kmp.basic.InputField as MiuixSearchInputField
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,19 +54,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -131,13 +136,16 @@ fun DashboardScreen(
     val selectedSearchCategory by viewModel.selectedSearchCategory.collectAsState()
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var dashboardEntryKey by remember { mutableStateOf(0) }
+    val topAppBarScrollBehavior = MiuixScrollBehavior(
+        canScroll = { !isSearchExpanded && !isSelectionMode }
+    )
 
     // 快速记账弹窗打开时重置账单时间为当前时间
-    LaunchedEffect(isSheetOpen) {
+    LaunchedEffect(isSheetOpen, showAdvancedSearch) {
         if (isSheetOpen) {
             quickBillDate = System.currentTimeMillis()
         }
-        onQuickRecordSheetChange(isSheetOpen)
+        onQuickRecordSheetChange(isSheetOpen || showAdvancedSearch)
     }
     DisposableEffect(Unit) {
         onDispose { onQuickRecordSheetChange(false) }
@@ -168,6 +176,9 @@ fun DashboardScreen(
     BackHandler(enabled = isSelectionMode) {
         viewModel.exitSelectionMode()
     }
+    BackHandler(enabled = showAdvancedSearch) {
+        showAdvancedSearch = false
+    }
     BackHandler(enabled = isSheetOpen) {
         isSheetOpen = false
     }
@@ -185,12 +196,13 @@ fun DashboardScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().zIndex(1f)) {
-        Scaffold(
+            Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 if (isSelectionMode) {
                     TopAppBar(
                         title = { Text("已选中 ${selectedIds.size} 项") },
+                        titleText = "已选中 ${selectedIds.size} 项",
                         navigationIcon = {
                             IconButton(onClick = { viewModel.exitSelectionMode() }) {
                                 Icon(Icons.Default.Close, contentDescription = "取消")
@@ -205,20 +217,49 @@ fun DashboardScreen(
                 } else if (isSearchExpanded) {
                     TopAppBar(
                         title = {
-                            TextField(
-                                value = searchQuery,
-                                onValueChange = { viewModel.setSearchQuery(it) },
-                                placeholder = { Text("搜索备注或类别...") },
-                                // 搜索框保持紧凑高度，避免撑满整块标题区域。
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp),
-                                singleLine = true
+                            MiuixSearchBar(
+                                inputField = {
+                                    MiuixSearchInputField(
+                                        query = searchQuery,
+                                        onQueryChange = { viewModel.setSearchQuery(it) },
+                                        onSearch = { viewModel.setSearchQuery(it) },
+                                        expanded = isSearchExpanded,
+                                        onExpandedChange = { expanded ->
+                                            if (!expanded) {
+                                                isSearchExpanded = false
+                                                viewModel.setSearchQuery("")
+                                                viewModel.clearAdvancedSearch()
+                                            } else {
+                                                isSearchExpanded = true
+                                            }
+                                        },
+                                        label = "搜索备注或类别",
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                },
+                                onExpandedChange = { expanded ->
+                                    if (!expanded) {
+                                        isSearchExpanded = false
+                                        viewModel.setSearchQuery("")
+                                        viewModel.clearAdvancedSearch()
+                                    } else {
+                                        isSearchExpanded = true
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                insideMargin = DpSize(0.dp, 0.dp),
+                                expanded = isSearchExpanded,
+                                outsideEndAction = {
+                                    IconButton(onClick = { showAdvancedSearch = true }) {
+                                        Icon(Icons.Default.Tune, contentDescription = "高级搜索")
+                                    }
+                                },
+                                content = {},
                             )
                         },
-                        // 输入框延伸到两侧操作按钮附近，仅保留 8dp 视觉间距。
+                        // 搜索输入由 Miuix SearchBar 管理；仅为返回图标预留左侧触控区。
                         titleStartPadding = 52.dp,
-                        titleEndPadding = 52.dp,
+                        titleEndPadding = 16.dp,
                         navigationIcon = {
                             IconButton(onClick = { 
                                 isSearchExpanded = false
@@ -227,16 +268,13 @@ fun DashboardScreen(
                             }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                             }
-                        },
-                        actions = {
-                            IconButton(onClick = { showAdvancedSearch = true }) {
-                                Icon(Icons.Default.Tune, contentDescription = "高级搜索")
-                            }
                         }
                     )
                 } else {
                     TopAppBar(
-                        title = { Text("我的账本", fontWeight = FontWeight.Bold) },
+                        title = { },
+                        largeTitleText = "我的账本",
+                        scrollBehavior = topAppBarScrollBehavior,
                         actions = {
                             IconButton(onClick = { viewModel.triggerSync() }) {
                                 if (isSyncing) {
@@ -257,12 +295,13 @@ fun DashboardScreen(
                     )
                 }
             },
-        ) { padding ->
-            Column(
+            ) { padding ->
+                Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = 16.dp)
+                    .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                    .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal)
             ) {
                 BudgetCardPager(
                     expense = monthlyExpense,
@@ -380,38 +419,11 @@ fun DashboardScreen(
                     }
                 }
             }
-        }
 
-        // FAB 是悬浮底栏的上层操作入口，不能交给 Scaffold 按屏幕底边定位。
-        if (!isSheetOpen) {
-            FloatingActionButton(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(
-                        end = 16.dp,
-                        bottom = innerPadding.calculateBottomPadding() + 16.dp
-                    ),
-                onClick = { isSheetOpen = true },
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "记账")
-            }
-        }
-
-        if (isSheetOpen) {
-            LaunchedEffect(Unit) {
-                if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                    && ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                    viewModel.startLocation()
-                } else {
-                    permissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
-                }
-            }
-            DisposableEffect(Unit) {
-                onDispose { viewModel.stopLocation() }
-            }
-            // Popup 会按内容尺寸测量，未弹出 IME 时无法覆盖整页，导致底栏和账单
-            // 从快速记账面板下方露出。直接放进页面根 Box，确保遮罩全屏且层级稳定。
+            // 悬浮弹层需要注册到当前 Miuix Scaffold 的弹层宿主，因此放在
+            // Scaffold 内容作用域内，同时保持 show=false 时仍在组合树中。
             QuickRecordOverlay(
+                show = isSheetOpen,
                 text = inputText,
                 onTextChange = { inputText = it },
                 onSend = { categoryName, isIncome, billDate ->
@@ -436,40 +448,77 @@ fun DashboardScreen(
                     viewModel.recordBrandUserChoice(brandName, categoryName)
                 },
             )
+
+            AdvancedSearchDialog(
+                show = showAdvancedSearch,
+                allCategories = allCategories,
+                currentQuery = searchQuery,
+                currentStartTime = searchStartTime,
+                currentEndTime = searchEndTime,
+                currentCategoryName = selectedSearchCategory,
+                onApply = { query, start, end, categoryName ->
+                    viewModel.applyAdvancedSearch(query, start, end, categoryName)
+                    showAdvancedSearch = false
+                },
+                onClear = {
+                    viewModel.setSearchQuery("")
+                    viewModel.clearAdvancedSearch()
+                    showAdvancedSearch = false
+                },
+                onDismiss = { showAdvancedSearch = false }
+            )
+
+            // DateTimePicker must be a descendant of this Miuix Scaffold so its
+            // OverlayDialog can resolve the local overlay host. Keeping it next
+            // to QuickRecordOverlay also preserves the quick-record z-order.
+            DateTimePickerDialog(
+                show = showDatePicker,
+                initialDate = quickBillDate,
+                onConfirm = { quickBillDate = it; showDatePicker = false },
+                onDismiss = { showDatePicker = false },
+            )
         }
+
+            // FAB 是悬浮底栏的上层操作入口，不能交给 Scaffold 按屏幕底边定位。
+            if (!isSheetOpen && !showAdvancedSearch) {
+                FloatingActionButton(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = 16.dp,
+                            bottom = innerPadding.calculateBottomPadding() + 16.dp
+                        ),
+                    onClick = { isSheetOpen = true },
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = "记账",
+                        tint = LedgerUiTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+
+            if (isSheetOpen) {
+                LaunchedEffect(Unit) {
+                    if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        && ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                        viewModel.startLocation()
+                    } else {
+                        permissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                    }
+                }
+                DisposableEffect(Unit) {
+                    onDispose { viewModel.stopLocation() }
+                }
+            }
+
     }
 
-    if (showDatePicker) {
-        DateTimePickerDialog(
-            initialDate = quickBillDate,
-            onConfirm = { quickBillDate = it; showDatePicker = false },
-            onDismiss = { showDatePicker = false }
-        )
-    }
-
-    if (showAdvancedSearch) {
-        AdvancedSearchDialog(
-            allCategories = allCategories,
-            currentQuery = searchQuery,
-            currentStartTime = searchStartTime,
-            currentEndTime = searchEndTime,
-            currentCategoryName = selectedSearchCategory,
-            onApply = { query, start, end, categoryName ->
-                viewModel.applyAdvancedSearch(query, start, end, categoryName)
-                showAdvancedSearch = false
-            },
-            onClear = {
-                viewModel.setSearchQuery("")
-                viewModel.clearAdvancedSearch()
-                showAdvancedSearch = false
-            },
-            onDismiss = { showAdvancedSearch = false }
-        )
-    }
 }
 
 @Composable
 private fun AdvancedSearchDialog(
+    show: Boolean,
     allCategories: List<Category>,
     currentQuery: String,
     currentStartTime: Long?,
@@ -488,127 +537,130 @@ private fun AdvancedSearchDialog(
     var showCategoryPicker by remember { mutableStateOf(false) }
     val dateFormatter = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = LedgerUiTheme.colorScheme.surface,
-            tonalElevation = 6.dp
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text("高级搜索", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(16.dp))
+    OverlayDialog(
+        show = show,
+        title = "高级搜索",
+        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        enableWindowDim = true,
+        onDismissRequest = onDismiss,
+        outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
+        insideMargin = DpSize(20.dp, 20.dp),
+        defaultWindowInsetsPadding = true,
+        renderInRootScaffold = true,
+    ) {
+        Column {
+            Spacer(modifier = Modifier.height(4.dp))
 
-                // 类别
-                Text("类别", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
-                Spacer(modifier = Modifier.height(4.dp))
+            // 类别
+            Text("类别", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
+            Spacer(modifier = Modifier.height(4.dp))
+            Surface(
+                onClick = { showCategoryPicker = !showCategoryPicker },
+                shape = RoundedCornerShape(16.dp),
+                color = if (categoryName != null) LedgerUiTheme.colorScheme.primaryContainer
+                        else LedgerUiTheme.colorScheme.surfaceVariant
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        if (categoryName != null) {
+                            val cat = allCategories.firstOrNull { it.name == categoryName }
+                            if (cat != null) {
+                                CategoryIcon(icon = cat.icon, name = cat.name, size = 24.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                        }
+                        Text(
+                            text = if (categoryName != null) {
+                                val cat = allCategories.firstOrNull { it.name == categoryName }
+                                if (cat?.parentName != null) "${cat.parentName}-${cat.name}" else categoryName!!
+                            } else "全部",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            if (showCategoryPicker) {
+                Spacer(modifier = Modifier.height(8.dp))
+                GridCategoryPicker(
+                    categories = allCategories,
+                    selectedCategoryName = categoryName,
+                    onCategoryClick = { name ->
+                        categoryName = name
+                        showCategoryPicker = false
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 时间范围
+            Text("时间范围", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Surface(
-                    onClick = { showCategoryPicker = !showCategoryPicker },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (categoryName != null) LedgerUiTheme.colorScheme.primaryContainer
+                    onClick = { showStartPicker = true },
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (startTime != null) LedgerUiTheme.colorScheme.primaryContainer
                             else LedgerUiTheme.colorScheme.surfaceVariant
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            if (categoryName != null) {
-                                val cat = allCategories.firstOrNull { it.name == categoryName }
-                                if (cat != null) {
-                                    CategoryIcon(icon = cat.icon, name = cat.name, size = 24.dp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                }
-                            }
-                            Text(
-                                text = if (categoryName != null) {
-                                    val cat = allCategories.firstOrNull { it.name == categoryName }
-                                    if (cat?.parentName != null) "${cat.parentName}-${cat.name}" else categoryName!!
-                                } else "全部",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
-                }
-
-                if (showCategoryPicker) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    GridCategoryPicker(
-                        categories = allCategories,
-                        selectedCategoryName = categoryName,
-                        onCategoryClick = { name ->
-                            categoryName = name
-                            showCategoryPicker = false
-                        }
+                    Text(
+                        text = if (startTime != null) dateFormatter.format(Date(startTime!!)) else "开始日期",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // 时间范围
-                Text("时间范围", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Surface(
-                        onClick = { showStartPicker = true },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (startTime != null) LedgerUiTheme.colorScheme.primaryContainer
-                                else LedgerUiTheme.colorScheme.surfaceVariant
-                    ) {
-                        Text(
-                            text = if (startTime != null) dateFormatter.format(Date(startTime!!)) else "开始日期",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                    Text("-", color = LedgerUiTheme.colorScheme.outline)
-                    Surface(
-                        onClick = { showEndPicker = true },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (endTime != null) LedgerUiTheme.colorScheme.primaryContainer
-                                else LedgerUiTheme.colorScheme.surfaceVariant
-                    ) {
-                        Text(
-                            text = if (endTime != null) dateFormatter.format(Date(endTime!!)) else "结束日期",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                    if (startTime != null || endTime != null) {
-                        IconButton(onClick = { startTime = null; endTime = null }, modifier = Modifier.size(24.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "清除", modifier = Modifier.size(16.dp))
-                        }
+                Text("-", color = LedgerUiTheme.colorScheme.outline)
+                Surface(
+                    onClick = { showEndPicker = true },
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (endTime != null) LedgerUiTheme.colorScheme.primaryContainer
+                            else LedgerUiTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = if (endTime != null) dateFormatter.format(Date(endTime!!)) else "结束日期",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                if (startTime != null || endTime != null) {
+                    IconButton(onClick = { startTime = null; endTime = null }, modifier = Modifier.size(24.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "清除", modifier = Modifier.size(16.dp))
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-                // 备注搜索
-                Text("备注", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
-                Spacer(modifier = Modifier.height(4.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("搜索备注或类别...") },
-                    singleLine = true,
-                )
+            // 备注搜索
+            Text("备注", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
+            Spacer(modifier = Modifier.height(4.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("搜索备注或类别...") },
+                singleLine = true,
+            )
 
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-                // 按钮
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        onClear()
-                    }, modifier = Modifier.weight(1f)) {
-                        Text("清除筛选")
-                    }
-                    Button(onClick = {
-                        onApply(query, startTime, endTime, categoryName)
-                    }, modifier = Modifier.weight(1f)) {
-                        Text("确定")
-                    }
+            // 按钮
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    onClear()
+                }, modifier = Modifier.weight(1f)) {
+                    Text("清除筛选")
+                }
+                Button(onClick = {
+                    onApply(query, startTime, endTime, categoryName)
+                }, modifier = Modifier.weight(1f)) {
+                    Text("确定")
                 }
             }
         }
@@ -667,6 +719,7 @@ private fun GridCategoryPicker(
 
 @Composable
 private fun QuickRecordOverlay(
+    show: Boolean,
     text: TextFieldValue,
     onTextChange: (TextFieldValue) -> Unit,
     onSend: (categoryName: String?, isIncome: Boolean, billDate: Long) -> Unit,
@@ -685,19 +738,6 @@ private fun QuickRecordOverlay(
     val d = MaterialTheme.dimens
     var showCategoryPicker by remember { mutableStateOf(false) }
     var isSending by remember { mutableStateOf(false) }
-    // 入场动画：遮罩淡入 + 面板从底部滑入
-    var overlayVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { overlayVisible = true }
-    val scrimAlpha by animateFloatAsState(
-        targetValue = if (overlayVisible) 0.4f else 0f,
-        animationSpec = tween(200),
-        label = "scrimAlpha"
-    )
-    val sheetProgress by animateFloatAsState(
-        targetValue = if (overlayVisible) 0f else 1f,
-        animationSpec = tween(250, easing = FastOutSlowInEasing),
-        label = "sheetProgress"
-    )
     val parseResult = remember(text.text) { SmartParser.parse(text.text) }
     val parsedNote = parseResult?.note?.takeIf { it != "未命名支出" }
     val parsedAmount = parseResult?.amount
@@ -714,57 +754,36 @@ private fun QuickRecordOverlay(
     val isIncomeCat = effectiveCategory?.isIncome == true
     val displayCatName = effectiveCategory?.name ?: ""
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(Color.Black.copy(alpha = scrimAlpha))
-                .pointerInput(Unit) {
-                    detectTapGestures(onTap = { onDismiss() })
-                }
-        )
-
-        val density = LocalDensity.current
-        val imeBottom = WindowInsets.ime.getBottom(density)
-        val bottomOffset = with(density) { imeBottom.toDp() }
-        // 键盘出现时面板直接贴住 IME 顶部，避免底部间隙露出账单；
-        // 没有键盘时保留 16dp 浮层边距，维持悬浮卡片的视觉层次。
-        val sheetBottomMargin = if (imeBottom > 0) 0.dp else 16.dp
-
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 16.dp)
-                .padding(bottom = bottomOffset + sheetBottomMargin)
-                .graphicsLayer {
-                    translationY = size.height * sheetProgress
-                    alpha = 1f - sheetProgress
-                }
-                .pointerInput(Unit) {
-                    detectTapGestures(onTap = {})
-                },
-            shape = RoundedCornerShape(32.dp),
-            tonalElevation = 8.dp,
-            shadowElevation = 16.dp,
-            color = LedgerUiTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, LedgerUiTheme.colorScheme.primary.copy(alpha = 0.1f))
+    LedgerMiuixFloatingSheet(
+        show = show,
+        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        enableWindowDim = true,
+        cornerRadius = HyperOs4Tokens.Shape.bottomSheet,
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                if (showCategoryPicker) {
-                    QuickCategoryPicker(
-                        categories = categories,
-                        selectedCategory = selectedCategory,
-                        effectiveCategory = effectiveCategory,
-                        onCategoryChange = { name ->
-                            onCategoryChange(name)
-                            showCategoryPicker = false
-                        },
-                        onDismiss = { showCategoryPicker = false }
-                    )
-                } else {
-                    NoteSuggestionPanel(
+            if (showCategoryPicker) {
+                LedgerMiuixFloatingSheetHeader(
+                    title = "选择分类",
+                    endAction = {
+                        TextButton(onClick = { showCategoryPicker = false }) {
+                            Text("完成")
+                        }
+                    },
+                )
+                QuickCategoryPicker(
+                    categories = categories,
+                    selectedCategory = selectedCategory,
+                    effectiveCategory = effectiveCategory,
+                    onCategoryChange = { name ->
+                        onCategoryChange(name)
+                        showCategoryPicker = false
+                    },
+                )
+            } else {
+                NoteSuggestionPanel(
                         suggestions = noteSuggestions,
                         onSuggestionClick = { suggestion ->
                             val completedText = completeQuickInput(text.text, suggestion)
@@ -778,7 +797,7 @@ private fun QuickRecordOverlay(
                         modifier = Modifier.padding(bottom = d.spacingSm)
                     )
 
-                    QuickInputBar(
+                QuickInputBar(
                         text = text,
                         onTextChange = onTextChange,
                         onSend = {
@@ -794,7 +813,7 @@ private fun QuickRecordOverlay(
                         focusRequester = focusRequester
                     )
 
-                    Spacer(modifier = Modifier.height(d.spacingSm))
+                Spacer(modifier = Modifier.height(d.spacingSm))
 
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -856,14 +875,15 @@ private fun QuickRecordOverlay(
                         }
                     }
                     Spacer(modifier = Modifier.height(2.dp))
-                }
             }
         }
     }
 
-    LaunchedEffect(Unit) {
-        delay(100)
-        focusRequester.requestFocus()
+    LaunchedEffect(show) {
+        if (show) {
+            delay(100)
+            focusRequester.requestFocus()
+        }
     }
 }
 
@@ -1024,7 +1044,7 @@ private fun CategoryBudgetCard(
                             ) {
                                 Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    text = "${String.format(Locale.getDefault(), "%.2f", spent)} / ${String.format(Locale.getDefault(), "%.2f", budget.monthlyAmount)}",
+                                    text = "${String.format(Locale.US, "%.2f", spent)} / ${String.format(Locale.US, "%.2f", budget.monthlyAmount)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (spent > budget.monthlyAmount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1395,37 +1415,59 @@ fun QuickInputBar(
     focusRequester: FocusRequester
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp),
         shape = RoundedCornerShape(28.dp),
-        color = MiuixTheme.colorScheme.surfaceContainer
+        color = MiuixTheme.colorScheme.surfaceContainer,
+        contentColor = MiuixTheme.colorScheme.onSurface,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onExpand) {
+            IconButton(
+                onClick = onExpand,
+                backgroundColor = Color.Transparent,
+                cornerRadius = 28.dp,
+                minWidth = 40.dp,
+                minHeight = 40.dp,
+            ) {
                 Icon(
                     Icons.Default.OpenInFull,
                     contentDescription = "展开",
                     tint = LedgerUiTheme.colorScheme.primary
                 )
             }
-            TextField(
+            BasicTextField(
                 value = text,
                 onValueChange = onTextChange,
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .focusRequester(focusRequester),
-                placeholder = {
-                    Text(
-                        "记一笔，如：早餐 15",
-                        fontSize = 14.sp,
-                        color = LedgerUiTheme.colorScheme.outline
-                    )
-                },
+                textStyle = MiuixTheme.textStyles.body1.copy(
+                    color = MiuixTheme.colorScheme.onSurface,
+                ),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() })
+                keyboardActions = KeyboardActions(onSend = { onSend() }),
+                cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (text.text.isEmpty()) {
+                            Text(
+                                "记一笔，如：早餐 15",
+                                fontSize = 14.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
             )
             IconButton(
                 onClick = onSend,

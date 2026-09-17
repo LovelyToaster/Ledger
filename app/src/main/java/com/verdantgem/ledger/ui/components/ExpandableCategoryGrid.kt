@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,13 +17,15 @@ import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.data.model.Category
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRowWithContour
+import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -58,18 +59,12 @@ fun ExpandableCategoryGrid(
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (showIncomeToggle && onIsIncomeChange != null) {
-            SegmentedToggle(
+            LedgerMiuixTabRowWithContour(
+                tabs = listOf("支出", "收入"),
+                selectedTabIndex = if (isIncome) 1 else 0,
+                onTabSelected = { index -> onIsIncomeChange(index == 1) },
                 modifier = Modifier.fillMaxWidth(),
-                leftLabel = "支出",
-                rightLabel = "收入",
-                isRightSelected = isIncome,
-                onSelect = onIsIncomeChange,
-                height = 36.dp,
-                segmentMinWidth = 72.dp,
-                fontSize = 12.sp,
-                fillWidth = true
             )
-            Spacer(modifier = Modifier.height(8.dp))
         }
 
         val scrollModifier = if (maxHeight != null) {
@@ -126,35 +121,36 @@ fun ExpandableCategoryGrid(
                     enter = expandVertically(tween(250, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
                     exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(120))
                 ) {
-                    Column(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp)
-                            .background(
-                                MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
-                                RoundedCornerShape(16.dp)
-                            )
-                            .padding(vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(top = 4.dp),
+                        shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
+                        color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
                     ) {
-                        val subChunked = displaySubs.chunked(gridColumns)
-                        subChunked.forEach { subRow ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                subRow.forEach { sub ->
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        CategoryItem(
-                                            label = sub.name,
-                                            isSelected = selectedCategoryName == sub.name,
-                                            onClick = { onCategoryClick(sub.name) },
-                                            icon = sub.icon
-                                        )
+                        Column(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val subChunked = displaySubs.chunked(gridColumns)
+                            subChunked.forEach { subRow ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    subRow.forEach { sub ->
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            CategoryItem(
+                                                label = sub.name,
+                                                isSelected = selectedCategoryName == sub.name,
+                                                onClick = { onCategoryClick(sub.name) },
+                                                icon = sub.icon
+                                            )
+                                        }
                                     }
-                                }
-                                repeat(gridColumns - subRow.size) {
-                                    Spacer(modifier = Modifier.weight(1f))
+                                    repeat(gridColumns - subRow.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -168,41 +164,48 @@ fun ExpandableCategoryGrid(
 @Composable
 private fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit, icon: String = "default_icon") {
     val itemBackground by animateColorAsState(
-        targetValue = if (isSelected) MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
+        targetValue = if (isSelected) {
+            MiuixTheme.colorScheme.surfaceVariant.copy(alpha = HyperOs4Tokens.Surface.selectedItemAlpha)
+        } else {
+            Color.Transparent
+        },
         animationSpec = tween(150),
         label = "catItemBg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (isSelected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceSecondary,
+        targetValue = if (isSelected) MiuixTheme.colorScheme.onSurfaceContainer else MiuixTheme.colorScheme.onSurfaceSecondary,
         animationSpec = tween(150),
         label = "catIconTint"
     )
     val iconContainer by animateColorAsState(
-        targetValue = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceVariant,
+        targetValue = if (isSelected) MiuixTheme.colorScheme.surfaceContainer else MiuixTheme.colorScheme.surfaceVariant,
         animationSpec = tween(150),
         label = "catIconContainer"
     )
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-            .background(itemBackground)
-            .padding(8.dp)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
+        color = itemBackground,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        CategoryIcon(
-            icon = icon,
-            name = label,
-            size = 44.dp,
-            tint = iconTint,
-            containerColor = iconContainer
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            label,
-            fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(8.dp)
+        ) {
+            CategoryIcon(
+                icon = icon,
+                name = label,
+                size = 44.dp,
+                tint = iconTint,
+                containerColor = iconContainer
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                label,
+                fontSize = 11.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                color = if (isSelected) MiuixTheme.colorScheme.onSurfaceContainer else MiuixTheme.colorScheme.onSurface
+            )
+        }
     }
 }
