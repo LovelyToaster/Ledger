@@ -7,7 +7,6 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCircularProgressIndi
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +18,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -39,7 +37,7 @@ fun CategoryRecordsScreen(
 ) {
     val pagingItems = viewModel.pagedItems.collectAsLazyPagingItems()
     val allCategories by viewModel.allCategories.collectAsState()
-    val dateFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("MM-dd HH:mm", Locale.US)
 
     Scaffold(
         topBar = {
@@ -50,6 +48,7 @@ fun CategoryRecordsScreen(
                         fontWeight = FontWeight.Bold
                     )
                 },
+                titleText = viewModel.categoryName,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -114,9 +113,8 @@ private fun CategoryRecordItem(
 ) {
     Surface(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .fillMaxWidth(),
+        onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
     ) {

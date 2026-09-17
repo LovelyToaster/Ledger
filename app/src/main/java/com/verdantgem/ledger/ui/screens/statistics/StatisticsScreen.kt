@@ -1,13 +1,14 @@
 package com.verdantgem.ledger.ui.screens.statistics
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import androidx.activity.compose.BackHandler
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRow as TabRow
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCompactTabRow as CompactTabRow
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -32,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,36 +49,47 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.unit.DpSize
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.SegmentedToggle
+import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import com.verdantgem.ledger.ui.theme.dimens
 import kotlinx.coroutines.flow.first
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import java.text.SimpleDateFormat
 import java.util.*
 
 @Composable
 fun MonthPickerDialog(
+    show: Boolean = true,
     currentYear: Int,
     currentMonth: Int,
     onConfirm: (year: Int, month: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    BackHandler(enabled = show, onBack = onDismiss)
+
     var selectedYear by remember { mutableStateOf(currentYear) }
     var selectedMonth by remember { mutableStateOf(currentMonth) }
     val months = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月")
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = LedgerUiTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+    OverlayDialog(
+        show = show,
+        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        enableWindowDim = true,
+        onDismissRequest = onDismiss,
+        outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
+        insideMargin = DpSize(20.dp, 20.dp),
+        defaultWindowInsetsPadding = true,
+        renderInRootScaffold = true,
+    ) {
+        Column(
+            modifier = Modifier.padding(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
                 Text("选择月份", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -130,29 +144,35 @@ fun MonthPickerDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(onClick = { onConfirm(selectedYear, selectedMonth) }) { Text("确定") }
                 }
-            }
         }
     }
 }
 
 @Composable
 fun YearPickerDialog(
+    show: Boolean = true,
     currentYear: Int,
     onConfirm: (year: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    BackHandler(enabled = show, onBack = onDismiss)
+
     var selectedYear by remember { mutableStateOf(currentYear) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = LedgerUiTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+    OverlayDialog(
+        show = show,
+        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        enableWindowDim = true,
+        onDismissRequest = onDismiss,
+        outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
+        insideMargin = DpSize(20.dp, 20.dp),
+        defaultWindowInsetsPadding = true,
+        renderInRootScaffold = true,
+    ) {
+        Column(
+            modifier = Modifier.padding(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
                 Text("选择年份", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
@@ -183,7 +203,6 @@ fun YearPickerDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(onClick = { onConfirm(selectedYear) }) { Text("确定") }
                 }
-            }
         }
     }
 }
@@ -248,6 +267,7 @@ private fun computeStatsTimeRange(mode: StatsMode, date: Calendar): Pair<Long, L
 fun StatisticsScreen(
     viewModel: StatisticsViewModel = hiltViewModel(),
     contentBottomPadding: Dp = 0.dp,
+    onDatePickerVisibilityChanged: (Boolean) -> Unit = {},
     onNavigateToCategoryRecords: (String, Boolean, Long, Long, Boolean) -> Unit = { _, _, _, _, _ -> }
 ) {
     val d = MaterialTheme.dimens
@@ -263,9 +283,16 @@ fun StatisticsScreen(
     val totalExpense by viewModel.totalExpense.collectAsState()
     val totalSurplus by viewModel.totalSurplus.collectAsState()
     val allCategories by viewModel.allCategories.collectAsState()
+    val topAppBarScrollBehavior = MiuixScrollBehavior()
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showDatePicker, mode) {
+        onDatePickerVisibilityChanged(showDatePicker && mode != StatsMode.RECENT)
+    }
 
     DisposableEffect(Unit) {
         onDispose {
+            onDatePickerVisibilityChanged(false)
             viewModel.saveScrollOnExit()
             viewModel.resetToDefaultIfNeeded()
         }
@@ -274,7 +301,9 @@ fun StatisticsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("收支统计", fontWeight = FontWeight.Bold) },
+                title = { },
+                largeTitleText = "收支统计",
+                scrollBehavior = topAppBarScrollBehavior,
                 windowInsets = WindowInsets.statusBars
             )
         },
@@ -299,17 +328,16 @@ fun StatisticsScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(bottom = contentBottomPadding),
+                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            TabRow(
+            CompactTabRow(
                 tabs = listOf("日常", "月", "年"),
                 selectedTabIndex = mode.ordinal,
                 onTabSelected = { index ->
                     viewModel.setMode(StatsMode.entries[index])
                 },
-                modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(modifier = Modifier.height(d.spacingMd))
@@ -318,8 +346,8 @@ fun StatisticsScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal),
+                shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
                 color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             ) {
                 Row(
@@ -375,76 +403,82 @@ fun StatisticsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(36.dp)
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (mode != StatsMode.RECENT) {
-                    var showDatePicker: Boolean by remember { mutableStateOf(false) }
                     val dateFormat = if (mode == StatsMode.MONTH)
-                        SimpleDateFormat("yyyy年MM月", Locale.getDefault())
+                        SimpleDateFormat("yyyy年MM月", Locale.US)
                     else
-                        SimpleDateFormat("yyyy年", Locale.getDefault())
+                        SimpleDateFormat("yyyy年", Locale.US)
 
-                    Row(
-                        modifier = Modifier.clickable { showDatePicker = true },
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        onClick = { showDatePicker = true },
+                        shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
+                        color = Color.Transparent,
                     ) {
-                        Text(
-                            text = dateFormat.format(selectedDate.time),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Icon(
-                            Icons.Default.ArrowDropDown,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    if (showDatePicker) {
-                        if (mode == StatsMode.MONTH) {
-                            MonthPickerDialog(
-                                currentYear = selectedDate.get(Calendar.YEAR),
-                                currentMonth = selectedDate.get(Calendar.MONTH),
-                                onConfirm = { year, month ->
-                                    viewModel.setDateFromMillis(
-                                        Calendar.getInstance().apply {
-                                            set(year, month, 1, 0, 0, 0)
-                                            set(Calendar.MILLISECOND, 0)
-                                        }.timeInMillis
-                                    )
-                                    showDatePicker = false
-                                },
-                                onDismiss = { showDatePicker = false }
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = dateFormat.format(selectedDate.time),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
                             )
-                        } else {
-                            YearPickerDialog(
-                                currentYear = selectedDate.get(Calendar.YEAR),
-                                onConfirm = { year ->
-                                    viewModel.setDateFromMillis(
-                                        Calendar.getInstance().apply {
-                                            set(year, 0, 1, 0, 0, 0)
-                                            set(Calendar.MILLISECOND, 0)
-                                        }.timeInMillis
-                                    )
-                                    showDatePicker = false
-                                },
-                                onDismiss = { showDatePicker = false }
+                            Icon(
+                                Icons.Default.ArrowDropDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(d.spacingSm))
                 }
+
+                // 收支切换固定贴近行末；日常模式没有日期选择器时也保持同一位置。
+                Spacer(modifier = Modifier.weight(1f))
 
                 SegmentedToggle(
                     leftLabel = "支出",
                     rightLabel = "收入",
                     isRightSelected = isCategoryIncome,
-                    onSelect = { income -> if (income != isCategoryIncome) viewModel.toggleCategoryType() }
+                    onSelect = { income -> if (income != isCategoryIncome) viewModel.toggleCategoryType() },
+                    height = 28.dp,
+                    segmentMinWidth = 42.dp,
+                    fontSize = 12.sp,
                 )
             }
+
+            MonthPickerDialog(
+                show = showDatePicker && mode == StatsMode.MONTH,
+                currentYear = selectedDate.get(Calendar.YEAR),
+                currentMonth = selectedDate.get(Calendar.MONTH),
+                onConfirm = { year, month ->
+                    viewModel.setDateFromMillis(
+                        Calendar.getInstance().apply {
+                            set(year, month, 1, 0, 0, 0)
+                            set(Calendar.MILLISECOND, 0)
+                        }.timeInMillis
+                    )
+                    showDatePicker = false
+                },
+                onDismiss = { showDatePicker = false }
+            )
+            YearPickerDialog(
+                show = showDatePicker && mode == StatsMode.YEAR,
+                currentYear = selectedDate.get(Calendar.YEAR),
+                onConfirm = { year ->
+                    viewModel.setDateFromMillis(
+                        Calendar.getInstance().apply {
+                            set(year, 0, 1, 0, 0, 0)
+                            set(Calendar.MILLISECOND, 0)
+                        }.timeInMillis
+                    )
+                    showDatePicker = false
+                },
+                onDismiss = { showDatePicker = false }
+            )
 
 @Composable
 fun CategoryRankingList(
@@ -472,79 +506,106 @@ fun CategoryRankingList(
 
         ranking.forEach { item ->
             val comparison = comparisonMap[item.name]
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 5.dp)
-                    .let { mod ->
-                        if (onCategoryClick != null) mod.clickable { onCategoryClick(item.name) }
-                        else mod
+            val rowModifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 5.dp)
+                .let { base ->
+                    val callback = onCategoryClick
+                    if (callback == null) {
+                        base
+                    } else {
+                        base.clickable(
+                            interactionSource = remember(item.name) { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { callback(item.name) },
+                        )
                     }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val cat = categories.firstOrNull { it.name == item.name }
-                    val displayIcon = item.icon.ifBlank { cat?.icon ?: "" }
-                    val hasIcon = displayIcon.isNotBlank() && displayIcon != "default_icon"
-                    if (hasIcon || cat != null) {
-                        CategoryIcon(icon = displayIcon, name = item.name, size = 28.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = String.format("%.2f%%", item.percentage * 100),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LedgerUiTheme.colorScheme.outline
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "$amountPrefix${String.format("%.2f", item.amount)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = amountColor
-                    )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                LinearProgressIndicator(
-                    progress = { item.percentage },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = LedgerUiTheme.colorScheme.primary,
-                    trackColor = LedgerUiTheme.colorScheme.surfaceVariant
-                )
-                if (comparison != null) {
+            Surface(
+                modifier = rowModifier,
+                cornerRadius = 0.dp,
+                color = Color.Transparent,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.End
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val increaseColor = if (isIncome) incomeColor else expenseColor
-                        val decreaseColor = if (isIncome) expenseColor else incomeColor
-
-                        @Composable
-                        fun Label() {
-                            // 新增（上期无此分类）
-                            if (comparison.previousAmount <= 0f && comparison.changeAmount > 0f) {
-                                Text(text = "新增", style = MaterialTheme.typography.bodySmall, color = newColor)
-                                return@Label
-                            }
-                            // 持平（无变化）
-                            if (comparison.changeAmount == 0f) {
-                                Text(text = "持平", style = MaterialTheme.typography.bodySmall, color = LedgerUiTheme.colorScheme.outline)
-                                return@Label
-                            }
-                            val arrow = if (comparison.changeAmount > 0f) "↑" else "↓"
-                            val color = if (comparison.changeAmount > 0f) increaseColor else decreaseColor
-                            val absPercent = kotlin.math.abs(comparison.changePercent * 100)
-                            val percentStr = if (comparison.changePercent.isNaN()) "--" else String.format("%.1f%%", absPercent)
-                            val amountStr = String.format("%+.2f", comparison.changeAmount)
-                            Text(text = "$arrow $percentStr  $amountStr", style = MaterialTheme.typography.bodySmall, color = color)
+                        val cat = categories.firstOrNull { it.name == item.name }
+                        val displayIcon = item.icon.ifBlank { cat?.icon ?: "" }
+                        val hasIcon = displayIcon.isNotBlank() && displayIcon != "default_icon"
+                        if (hasIcon || cat != null) {
+                            CategoryIcon(icon = displayIcon, name = item.name, size = 28.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
                         }
-                        Label()
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = String.format("%.2f%%", item.percentage * 100),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LedgerUiTheme.colorScheme.outline,
+                            maxLines = 1,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "$amountPrefix${String.format("%.2f", item.amount)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = amountColor,
+                            maxLines = 1,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { item.percentage },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        color = LedgerUiTheme.colorScheme.primary,
+                        trackColor = LedgerUiTheme.colorScheme.surfaceVariant
+                    )
+                    if (comparison != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            val increaseColor = if (isIncome) incomeColor else expenseColor
+                            val decreaseColor = if (isIncome) expenseColor else incomeColor
+
+                            @Composable
+                            fun Label() {
+                                // 新增（上期无此分类）
+                                if (comparison.previousAmount <= 0f && comparison.changeAmount > 0f) {
+                                    Text(text = "新增", style = MaterialTheme.typography.bodySmall, color = newColor)
+                                    return@Label
+                                }
+                                // 持平（无变化）
+                                if (comparison.changeAmount == 0f) {
+                                    Text(text = "持平", style = MaterialTheme.typography.bodySmall, color = LedgerUiTheme.colorScheme.outline)
+                                    return@Label
+                                }
+                                val arrow = if (comparison.changeAmount > 0f) "↑" else "↓"
+                                val color = if (comparison.changeAmount > 0f) increaseColor else decreaseColor
+                                val absPercent = kotlin.math.abs(comparison.changePercent * 100)
+                                val percentStr = if (comparison.changePercent.isNaN()) "--" else String.format("%.1f%%", absPercent)
+                                val amountStr = String.format("%+.2f", comparison.changeAmount)
+                                 Text(
+                                     text = "$arrow $percentStr  $amountStr",
+                                     style = MaterialTheme.typography.bodySmall,
+                                     color = color,
+                                     maxLines = 1,
+                                     overflow = TextOverflow.Ellipsis,
+                                 )
+                            }
+                            Label()
+                        }
                     }
                 }
             }
@@ -568,7 +629,7 @@ fun CategoryRankingList(
 
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -597,7 +658,10 @@ fun CategoryRankingList(
                         leftLabel = "支出",
                         rightLabel = "收入",
                         isRightSelected = isCategoryIncome,
-                        onSelect = { income -> if (income != isCategoryIncome) viewModel.toggleCategoryType() }
+                        onSelect = { income -> if (income != isCategoryIncome) viewModel.toggleCategoryType() },
+                        height = 28.dp,
+                        segmentMinWidth = 42.dp,
+                        fontSize = 12.sp,
                     )
                 }
             }
@@ -623,10 +687,16 @@ fun CategoryRankingList(
                         onNavigateToCategoryRecords(displayName, true, startTime, endTime, isCategoryIncome)
                     }
                 },
-                modifier = Modifier.padding(horizontal = 20.dp)
+                modifier = Modifier.padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal)
             )
 
-            Spacer(modifier = Modifier.height(d.spacingXl))
+            // 与总览 LazyColumn 的 contentPadding 保持同一层级：底部安全区
+            // 必须属于可滚动内容，滚动到末尾时明细才能停在悬浮底栏上方。
+            Spacer(
+                modifier = Modifier.height(
+                    contentBottomPadding + d.spacingMd + d.spacingXl
+                )
+            )
         }
     }
 }
