@@ -18,6 +18,9 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextFie
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
+import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassBackdrop
+import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
+import com.verdantgem.ledger.ui.components.miuix.ledgerGlassOverlayModifier
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -52,6 +55,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
@@ -536,19 +540,25 @@ private fun AdvancedSearchDialog(
     var showEndPicker by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     val dateFormatter = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
+    val dialogShape = RoundedCornerShape(HyperOs4Tokens.Shape.dialog)
 
     OverlayDialog(
         show = show,
+        modifier = ledgerGlassOverlayModifier(glassBackdrop, dialogShape),
         title = "高级搜索",
-        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        backgroundColor = if (glassBackdrop != null) Color.Transparent else LedgerUiTheme.colorScheme.surface,
         enableWindowDim = true,
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
         insideMargin = DpSize(20.dp, 20.dp),
         defaultWindowInsetsPadding = true,
         renderInRootScaffold = true,
+        cornerRadius = HyperOs4Tokens.Shape.dialog,
     ) {
-        Column {
+        CompositionLocalProvider(LocalLedgerGlassControlsEnabled provides true) {
+            val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
+            Column {
             Spacer(modifier = Modifier.height(4.dp))
 
             // 类别
@@ -557,8 +567,15 @@ private fun AdvancedSearchDialog(
             Surface(
                 onClick = { showCategoryPicker = !showCategoryPicker },
                 shape = RoundedCornerShape(16.dp),
-                color = if (categoryName != null) LedgerUiTheme.colorScheme.primaryContainer
-                        else LedgerUiTheme.colorScheme.surfaceVariant
+                color = if (categoryName != null) {
+                    LedgerUiTheme.colorScheme.primaryContainer.copy(
+                        alpha = if (glassControlsEnabled) 0.64f else 1f,
+                    )
+                } else {
+                    LedgerUiTheme.colorScheme.surfaceVariant.copy(
+                        alpha = if (glassControlsEnabled) 0.42f else 1f,
+                    )
+                }
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -606,8 +623,15 @@ private fun AdvancedSearchDialog(
                 Surface(
                     onClick = { showStartPicker = true },
                     shape = RoundedCornerShape(20.dp),
-                    color = if (startTime != null) LedgerUiTheme.colorScheme.primaryContainer
-                            else LedgerUiTheme.colorScheme.surfaceVariant
+                    color = if (startTime != null) {
+                        LedgerUiTheme.colorScheme.primaryContainer.copy(
+                            alpha = if (glassControlsEnabled) 0.64f else 1f,
+                        )
+                    } else {
+                        LedgerUiTheme.colorScheme.surfaceVariant.copy(
+                            alpha = if (glassControlsEnabled) 0.42f else 1f,
+                        )
+                    }
                 ) {
                     Text(
                         text = if (startTime != null) dateFormatter.format(Date(startTime!!)) else "开始日期",
@@ -619,8 +643,15 @@ private fun AdvancedSearchDialog(
                 Surface(
                     onClick = { showEndPicker = true },
                     shape = RoundedCornerShape(20.dp),
-                    color = if (endTime != null) LedgerUiTheme.colorScheme.primaryContainer
-                            else LedgerUiTheme.colorScheme.surfaceVariant
+                    color = if (endTime != null) {
+                        LedgerUiTheme.colorScheme.primaryContainer.copy(
+                            alpha = if (glassControlsEnabled) 0.64f else 1f,
+                        )
+                    } else {
+                        LedgerUiTheme.colorScheme.surfaceVariant.copy(
+                            alpha = if (glassControlsEnabled) 0.42f else 1f,
+                        )
+                    }
                 ) {
                     Text(
                         text = if (endTime != null) dateFormatter.format(Date(endTime!!)) else "结束日期",
@@ -662,6 +693,7 @@ private fun AdvancedSearchDialog(
                 }, modifier = Modifier.weight(1f)) {
                     Text("确定")
                 }
+            }
             }
         }
     }
@@ -736,6 +768,7 @@ private fun QuickRecordOverlay(
     onRecordUserChoice: (brandName: String, categoryName: String) -> Unit = { _, _ -> },
 ) {
     val d = MaterialTheme.dimens
+    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     var showCategoryPicker by remember { mutableStateOf(false) }
     var isSending by remember { mutableStateOf(false) }
     val parseResult = remember(text.text) { SmartParser.parse(text.text) }
@@ -823,7 +856,11 @@ private fun QuickRecordOverlay(
                         Surface(
                             onClick = { showCategoryPicker = true },
                             shape = RoundedCornerShape(32.dp),
-                            color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            color = if (glassControlsEnabled) {
+                                LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
+                            } else {
+                                LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            }
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -849,7 +886,11 @@ private fun QuickRecordOverlay(
                         Surface(
                             onClick = onDateClick,
                             shape = RoundedCornerShape(32.dp),
-                            color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            color = if (glassControlsEnabled) {
+                                LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
+                            } else {
+                                LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            }
                         ) {
                             Box(
                                 modifier = Modifier.size(40.dp),
@@ -1414,13 +1455,28 @@ fun QuickInputBar(
     onExpand: () -> Unit,
     focusRequester: FocusRequester
 ) {
+    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
+    var isInputFocused by remember { mutableStateOf(false) }
+    val inputShape = RoundedCornerShape(28.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MiuixTheme.colorScheme.surfaceContainer,
+        shape = inputShape,
+        color = if (glassControlsEnabled) {
+            MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
+        } else {
+            MiuixTheme.colorScheme.surfaceContainer
+        },
         contentColor = MiuixTheme.colorScheme.onSurface,
+        border = BorderStroke(
+            width = 2.dp,
+            color = if (isInputFocused) {
+                MiuixTheme.colorScheme.primary
+            } else {
+                Color.Transparent
+            },
+        ),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1445,6 +1501,7 @@ fun QuickInputBar(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .onFocusChanged { isInputFocused = it.isFocused }
                     .focusRequester(focusRequester),
                 textStyle = MiuixTheme.textStyles.body1.copy(
                     color = MiuixTheme.colorScheme.onSurface,

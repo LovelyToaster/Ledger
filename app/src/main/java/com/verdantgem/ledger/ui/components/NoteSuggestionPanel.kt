@@ -27,9 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -47,6 +49,8 @@ fun NoteSuggestionPanel(
     modifier: Modifier = Modifier
 ) {
     var displayedSuggestions by remember { mutableStateOf(suggestions) }
+    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
+    val panelShape = RoundedCornerShape(20.dp)
     LaunchedEffect(suggestions) {
         if (suggestions.isNotEmpty()) {
             displayedSuggestions = suggestions
@@ -67,10 +71,13 @@ fun NoteSuggestionPanel(
         Surface(
             modifier = modifier
                 .fillMaxWidth()
-                .animateContentSize(tween(180)),
-            shape = RoundedCornerShape(20.dp),
-            color = MiuixTheme.colorScheme.surfaceContainer,
-            tonalElevation = 2.dp
+                .animateContentSize(tween(180))
+                .clip(panelShape),
+            shape = panelShape,
+            color = MiuixTheme.colorScheme.surfaceContainer.copy(
+                alpha = if (glassControlsEnabled) 0.90f else 1f,
+            ),
+            shadowElevation = 0.dp,
         ) {
             Column {
                 Row(
