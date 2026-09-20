@@ -86,7 +86,11 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixScrollBehaviorState
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.shader.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -104,6 +108,22 @@ fun LedgerMiuixScaffold(
     contentWindowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    // PopupHost is a sibling of Scaffold's content. Give glass overlays a
+    // backdrop captured from the content branch only; sharing the outer page
+    // backdrop with PopupHost can make HWUI capture the popup recursively.
+    val contentBackdrop = if (isRuntimeShaderSupported()) {
+        // Backdrop layers are transparent outside the pixels they record. If
+        // the capture starts with drawContent() only, blur can spread the
+        // page's colored pixels into those transparent rows and produce a
+        // moving horizontal color band. Seed the capture with the scaffold's
+        // opaque surface first, as required by Miuix's blur pipeline.
+        rememberLayerBackdrop {
+            drawRect(containerColor)
+            drawContent()
+        }
+    } else {
+        null
+    }
     MiuixScaffold(
         modifier = modifier,
         topBar = {
@@ -123,10 +143,23 @@ fun LedgerMiuixScaffold(
         containerColor = containerColor,
         contentWindowInsets = contentWindowInsets,
         content = { paddingValues ->
-            CompositionLocalProvider(
-                LocalContentColor provides MiuixTheme.colorScheme.onBackground,
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (contentBackdrop != null) {
+                            Modifier.layerBackdrop(contentBackdrop)
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
-                content(paddingValues)
+                CompositionLocalProvider(
+                    LocalLedgerGlassBackdrop provides contentBackdrop,
+                    LocalContentColor provides MiuixTheme.colorScheme.onBackground,
+                ) {
+                    content(paddingValues)
+                }
             }
         },
     )
@@ -299,12 +332,14 @@ fun LedgerMiuixAlertDialog(
     contentColor: Color = MiuixTheme.colorScheme.onSurface,
     renderInRootScaffold: Boolean = true,
 ) {
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
     OverlayDialog(
         show = show,
         modifier = modifier
             .widthIn(max = 420.dp)
+            .then(ledgerGlassOverlayModifier(glassBackdrop, shape))
             .clip(shape),
-        backgroundColor = containerColor,
+        backgroundColor = if (glassBackdrop != null) Color.Transparent else containerColor,
         enableWindowDim = true,
         onDismissRequest = onDismissRequest,
         outsideMargin = DpSize(
@@ -317,6 +352,7 @@ fun LedgerMiuixAlertDialog(
     ) {
         CompositionLocalProvider(
             LocalContentColor provides contentColor,
+            LocalLedgerGlassControlsEnabled provides true,
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -386,10 +422,14 @@ fun LedgerMiuixFloatingSheet(
     maxWidth: Dp = 640.dp,
     content: @Composable () -> Unit,
 ) {
+    val sheetShape = RoundedCornerShape(cornerRadius)
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
     OverlayDialog(
         show = show,
-        modifier = modifier,
-        backgroundColor = backgroundColor,
+        modifier = modifier
+            .then(ledgerGlassOverlayModifier(glassBackdrop, sheetShape))
+            .clip(sheetShape),
+        backgroundColor = if (glassBackdrop != null) Color.Transparent else backgroundColor,
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         outsideMargin = outsideMargin,
@@ -399,7 +439,13 @@ fun LedgerMiuixFloatingSheet(
         maxWidth = maxWidth,
         largeScreen = false,
         cornerRadius = cornerRadius,
-        content = content,
+        content = {
+            CompositionLocalProvider(
+                LocalLedgerGlassControlsEnabled provides true,
+            ) {
+                content()
+            }
+        },
     )
 }
 
@@ -465,6 +511,12 @@ fun LedgerMiuixTextField(
     shape: Shape? = null,
     colors: Any? = null,
 ) {
+    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
+    val fieldBackgroundColor = if (glassControlsEnabled) {
+        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
+    } else {
+        MiuixTheme.colorScheme.secondaryContainer
+    }
     @Suppress("UNUSED_VARIABLE")
     val ignoredCompatibilityParameters = maxLines to minLines to colors
     val fieldModifier = if (shape == null) {
@@ -486,6 +538,7 @@ fun LedgerMiuixTextField(
                 onValueChange = onValueChange,
                 modifier = fieldModifier,
                 colors = MiuixTextFieldDefaults.textFieldColors(
+                    backgroundColor = fieldBackgroundColor,
                     borderColor = if (isError) {
                         MiuixTheme.colorScheme.error
                     } else {
@@ -537,6 +590,12 @@ fun LedgerMiuixTextField(
     shape: Shape? = null,
     colors: Any? = null,
 ) {
+    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
+    val fieldBackgroundColor = if (glassControlsEnabled) {
+        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
+    } else {
+        MiuixTheme.colorScheme.secondaryContainer
+    }
     @Suppress("UNUSED_VARIABLE")
     val ignoredCompatibilityParameters = maxLines to minLines to colors
     val fieldModifier = if (shape == null) {
@@ -558,6 +617,7 @@ fun LedgerMiuixTextField(
                 onValueChange = onValueChange,
                 modifier = fieldModifier,
                 colors = MiuixTextFieldDefaults.textFieldColors(
+                    backgroundColor = fieldBackgroundColor,
                     borderColor = if (isError) {
                         MiuixTheme.colorScheme.error
                     } else {
@@ -1023,15 +1083,20 @@ fun LedgerMiuixTabRowWithContour(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     MiuixTabRowWithContour(
         tabs = tabs,
         selectedTabIndex = selectedTabIndex,
         onTabSelected = onTabSelected,
         modifier = modifier,
         colors = MiuixTabRowDefaults.tabRowColors(
-            backgroundColor = MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+            backgroundColor = MiuixTheme.colorScheme.surfaceVariant.copy(
+                alpha = if (glassControlsEnabled) 0.36f else 0.48f,
+            ),
             contentColor = MiuixTheme.colorScheme.onSurfaceSecondary,
-            selectedBackgroundColor = MiuixTheme.colorScheme.surfaceVariant,
+            selectedBackgroundColor = MiuixTheme.colorScheme.surfaceVariant.copy(
+                alpha = if (glassControlsEnabled) 0.64f else 1f,
+            ),
             selectedContentColor = MiuixTheme.colorScheme.onSurfaceContainer,
         ),
     )
@@ -1115,6 +1180,7 @@ fun LedgerMiuixNavigationBar(
     modifier: Modifier = Modifier,
     selectedIndex: Int = 0,
     itemCount: Int = 3,
+    backdrop: LayerBackdrop? = null,
     color: Color = MiuixTheme.colorScheme.surface.copy(alpha = HyperOs4Tokens.Surface.floatingBarAlpha),
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -1126,6 +1192,19 @@ fun LedgerMiuixNavigationBar(
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
         WindowInsets.captionBar.asPaddingValues().calculateBottomPadding(),
     )
+    val barShape = RoundedCornerShape(HyperOs4Tokens.Shape.capsule)
+    // Keep the already-tuned floating-bar opacity independent from the more
+    // opaque popup surface. Popups sit above OverlayDialog's window dim;
+    // the navigation bar does not.
+    val glassModifier = ledgerGlassOverlayModifier(
+        backdrop = backdrop,
+        shape = barShape,
+        surfaceColor = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.65f),
+        blurRadius = 4.dp,
+        saturation = 1.5f,
+        chromaticAberration = 0.2f,
+        useTextureBlur = false,
+    )
     MiuixSurface(
         modifier = modifier
             .fillMaxWidth()
@@ -1134,11 +1213,12 @@ fun LedgerMiuixNavigationBar(
                 end = HyperOs4Tokens.Spacing.floatingBarHorizontal,
                 bottom = 26.dp + navigationBottomInset,
             )
-            .height(56.dp),
-        color = color,
+            .height(56.dp)
+            .then(glassModifier),
+        color = if (backdrop != null) Color.Transparent else color,
         contentColor = MiuixTheme.colorScheme.onSurface,
-        shape = RoundedCornerShape(HyperOs4Tokens.Shape.capsule),
-        shadowElevation = 6.dp,
+        shape = barShape,
+        shadowElevation = if (backdrop != null) 0.dp else 6.dp,
         border = BorderStroke(
             1.dp,
             MiuixTheme.colorScheme.outline.copy(alpha = HyperOs4Tokens.Surface.floatingBarBorderAlpha),
@@ -1159,6 +1239,7 @@ fun LedgerMiuixNavigationBar(
                 animationSpec = tween(HyperOs4Tokens.Motion.selectionDurationMillis),
                 label = "navigationSelectionOffset",
             )
+            val selectionShape = RoundedCornerShape(HyperOs4Tokens.Shape.capsule)
 
             // A single shared indicator travels between tabs. This preserves
             // the Miuix surface/theme primitives while giving the bar the
@@ -1169,9 +1250,9 @@ fun LedgerMiuixNavigationBar(
                     .fillMaxHeight()
                     .offset(x = indicatorOffset),
                 color = MiuixTheme.colorScheme.surfaceVariant.copy(
-                    alpha = HyperOs4Tokens.Surface.selectedItemAlpha
+                    alpha = if (backdrop != null) 0.56f else HyperOs4Tokens.Surface.selectedItemAlpha,
                 ),
-                shape = RoundedCornerShape(HyperOs4Tokens.Shape.capsule),
+                shape = selectionShape,
             ) {}
 
             Row(

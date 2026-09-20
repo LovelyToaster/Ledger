@@ -53,9 +53,14 @@ import com.verdantgem.ledger.ui.theme.ThemeMode
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixNavigationBar
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixNavigationItem
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.shader.isRuntimeShaderSupported
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import com.verdantgem.ledger.ui.AppTransitions
@@ -114,15 +119,29 @@ class MainActivity : ComponentActivity() {
                             // bottom padding 突然变为 0，导致 scrollState 被夹回顶部。
                             bottom = with(density) { bottomSlotPx.value.toDp() }
                         )
-                        NavHost(
-                            modifier = Modifier.fillMaxSize(),
-                            navController = navController,
-                            startDestination = "dashboard",
-                            enterTransition = { AppTransitions.enterTransition(initialState, targetState) },
-                            exitTransition = { AppTransitions.exitTransition(initialState, targetState) },
-                            popEnterTransition = { AppTransitions.popEnterTransition() },
-                            popExitTransition = { AppTransitions.popExitTransition() }
+                        val blurSupported = isRuntimeShaderSupported()
+                        val backdropColor = LedgerUiTheme.colorScheme.background
+                        val backdrop = rememberLayerBackdrop {
+                            drawRect(backdropColor)
+                            drawContent()
+                        }
+                        CompositionLocalProvider(
+                            LocalLedgerGlassBackdrop provides if (blurSupported) backdrop else null,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .then(if (blurSupported) Modifier.layerBackdrop(backdrop) else Modifier),
+                            ) {
+                            NavHost(
+                                modifier = Modifier.fillMaxSize(),
+                                navController = navController,
+                                startDestination = "dashboard",
+                                enterTransition = { AppTransitions.enterTransition(initialState, targetState) },
+                                exitTransition = { AppTransitions.exitTransition(initialState, targetState) },
+                                popEnterTransition = { AppTransitions.popEnterTransition() },
+                                popExitTransition = { AppTransitions.popExitTransition() }
+                            ) {
                         composable("dashboard") { 
                             DashboardScreen(
                                 onNavigateToAddRecord = { navController.navigate("add_record") },
@@ -131,7 +150,7 @@ class MainActivity : ComponentActivity() {
                                 innerPadding = bottomBarPadding,
                                 onQuickRecordSheetChange = { isQuickRecordOpen.value = it }
                             ) 
-                        }
+                            }
                         composable(
                             "record_detail/{recordId}",
                             arguments = listOf(navArgument("recordId") { type = NavType.LongType })
@@ -295,7 +314,10 @@ class MainActivity : ComponentActivity() {
                                     navController.navigate("record_detail/$recordId")
                                 }
                             )
+                            }
                         }
+                        }
+
                         }
 
                         AnimatedVisibility(
@@ -320,6 +342,7 @@ class MainActivity : ComponentActivity() {
                                 BottomNavigationBar(
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                     currentRoute = selectedBottomRoute.value,
+                                    backdrop = if (blurSupported) backdrop else null,
                                     onNavigate = { route ->
                                         if (route != selectedBottomRoute.value) {
                                             selectedBottomRoute.value = route
@@ -346,6 +369,7 @@ class MainActivity : ComponentActivity() {
 private fun BottomNavigationBar(
     modifier: Modifier = Modifier,
     currentRoute: String?,
+    backdrop: LayerBackdrop?,
     onNavigate: (String) -> Unit
 ) {
     LedgerMiuixNavigationBar(
@@ -356,6 +380,7 @@ private fun BottomNavigationBar(
             else -> 0
         },
         itemCount = 3,
+        backdrop = backdrop,
     ) {
         LedgerMiuixNavigationItem(
             icon = MiuixIcons.Home,

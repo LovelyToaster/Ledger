@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.miuix.ui)
     implementation(libs.miuix.icons)
+    implementation(libs.miuix.blur)
 
     // Hilt
     implementation(libs.dagger)

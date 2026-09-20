@@ -21,9 +21,8 @@ object HyperOs4Tokens {
 
     object Spacing {
         val pageHorizontal: Dp = 16.dp
-        // Slightly narrower than the previous 24.dp inset so the detached
-        // HyperOS-style bar does not dominate the phone width.
-        val floatingBarHorizontal: Dp = 28.dp
+        // Keep the detached HyperOS-style bar slightly shorter than the page width.
+        val floatingBarHorizontal: Dp = 32.dp
         val floatingBarVertical: Dp = 2.dp
         val modalHorizontal: Dp = 16.dp
     }
@@ -33,7 +32,7 @@ object HyperOs4Tokens {
     }
 
     object Surface {
-        const val floatingBarAlpha: Float = 0.94f
+        const val floatingBarAlpha: Float = 0.90f
         const val floatingBarBorderAlpha: Float = 0.10f
         const val selectedItemAlpha: Float = 0.92f
     }
