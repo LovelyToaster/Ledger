@@ -9,6 +9,9 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndica
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCompactTabRow as CompactTabRow
+import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassBackdrop
+import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
+import com.verdantgem.ledger.ui.components.miuix.ledgerGlassOverlayModifier
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -75,21 +78,27 @@ fun MonthPickerDialog(
     var selectedYear by remember { mutableStateOf(currentYear) }
     var selectedMonth by remember { mutableStateOf(currentMonth) }
     val months = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月")
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
+    val dialogShape = RoundedCornerShape(HyperOs4Tokens.Shape.dialog)
 
     OverlayDialog(
         show = show,
-        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        modifier = ledgerGlassOverlayModifier(glassBackdrop, dialogShape),
+        backgroundColor = if (glassBackdrop != null) Color.Transparent else LedgerUiTheme.colorScheme.surface,
         enableWindowDim = true,
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
         insideMargin = DpSize(20.dp, 20.dp),
         defaultWindowInsetsPadding = true,
         renderInRootScaffold = true,
+        cornerRadius = HyperOs4Tokens.Shape.dialog,
     ) {
-        Column(
-            modifier = Modifier.padding(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        CompositionLocalProvider(LocalLedgerGlassControlsEnabled provides true) {
+            val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
+            Column(
+                modifier = Modifier.padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text("选择月份", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -121,7 +130,15 @@ fun MonthPickerDialog(
                             Surface(
                                 onClick = { selectedMonth = index },
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (index == selectedMonth) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.surfaceVariant,
+                                color = if (index == selectedMonth) {
+                                    LedgerUiTheme.colorScheme.primary.copy(
+                                        alpha = if (glassControlsEnabled) 0.72f else 1f,
+                                    )
+                                } else {
+                                    LedgerUiTheme.colorScheme.surfaceVariant.copy(
+                                        alpha = if (glassControlsEnabled) 0.42f else 1f,
+                                    )
+                                },
                                 modifier = Modifier.size(width = 72.dp, height = 40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -144,6 +161,7 @@ fun MonthPickerDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(onClick = { onConfirm(selectedYear, selectedMonth) }) { Text("确定") }
                 }
+            }
         }
     }
 }
@@ -158,21 +176,26 @@ fun YearPickerDialog(
     BackHandler(enabled = show, onBack = onDismiss)
 
     var selectedYear by remember { mutableStateOf(currentYear) }
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
+    val dialogShape = RoundedCornerShape(HyperOs4Tokens.Shape.dialog)
 
     OverlayDialog(
         show = show,
-        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        modifier = ledgerGlassOverlayModifier(glassBackdrop, dialogShape),
+        backgroundColor = if (glassBackdrop != null) Color.Transparent else LedgerUiTheme.colorScheme.surface,
         enableWindowDim = true,
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
         insideMargin = DpSize(20.dp, 20.dp),
         defaultWindowInsetsPadding = true,
         renderInRootScaffold = true,
+        cornerRadius = HyperOs4Tokens.Shape.dialog,
     ) {
-        Column(
-            modifier = Modifier.padding(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        CompositionLocalProvider(LocalLedgerGlassControlsEnabled provides true) {
+            Column(
+                modifier = Modifier.padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text("选择年份", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
@@ -203,6 +226,7 @@ fun YearPickerDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     TextButton(onClick = { onConfirm(selectedYear) }) { Text("确定") }
                 }
+            }
         }
     }
 }

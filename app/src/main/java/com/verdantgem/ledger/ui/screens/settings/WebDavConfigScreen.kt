@@ -15,6 +15,9 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
+import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassBackdrop
+import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
+import com.verdantgem.ledger.ui.components.miuix.ledgerGlassOverlayModifier
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +36,8 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -279,19 +284,24 @@ private fun SyncIdentityDialog(
     var error by remember { mutableStateOf<String?>(null) }
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
+    val dialogShape = RoundedCornerShape(HyperOs4Tokens.Shape.dialog)
 
     OverlayDialog(
         show = show,
+        modifier = ledgerGlassOverlayModifier(glassBackdrop, dialogShape),
         title = "同步身份",
-        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        backgroundColor = if (glassBackdrop != null) Color.Transparent else LedgerUiTheme.colorScheme.surface,
         enableWindowDim = true,
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
         insideMargin = DpSize(20.dp, 20.dp),
         defaultWindowInsetsPadding = true,
         renderInRootScaffold = false,
+        cornerRadius = HyperOs4Tokens.Shape.dialog,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalLedgerGlassControlsEnabled provides true) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 OutlinedTextField(
@@ -389,6 +399,7 @@ private fun SyncIdentityDialog(
                         Text("保存")
                     }
                 }
+            }
         }
     }
 }
@@ -438,19 +449,24 @@ private fun WebDavConfigDialog(
     var user by remember { mutableStateOf(initialUser) }
     var pass by remember { mutableStateOf(initialPass) }
     var passwordVisible by remember { mutableStateOf(false) }
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
+    val dialogShape = RoundedCornerShape(HyperOs4Tokens.Shape.dialog)
 
     OverlayDialog(
         show = show,
+        modifier = ledgerGlassOverlayModifier(glassBackdrop, dialogShape),
         title = "WebDAV参数配置",
-        backgroundColor = LedgerUiTheme.colorScheme.surface,
+        backgroundColor = if (glassBackdrop != null) Color.Transparent else LedgerUiTheme.colorScheme.surface,
         enableWindowDim = true,
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
         insideMargin = DpSize(20.dp, 20.dp),
         defaultWindowInsetsPadding = true,
         renderInRootScaffold = false,
+        cornerRadius = HyperOs4Tokens.Shape.dialog,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalLedgerGlassControlsEnabled provides true) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 OutlinedTextField(
@@ -530,6 +546,7 @@ private fun WebDavConfigDialog(
                         Text("测试")
                     }
                 }
+            }
         }
     }
 }

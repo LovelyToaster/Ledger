@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,21 +57,26 @@ fun LedgerMiuixDatePickerDialog(
     var displayedYear by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.YEAR)) }
     var displayedMonth by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.MONTH)) }
     var selectedDay by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.DAY_OF_MONTH)) }
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
+    val dialogShape = RoundedCornerShape(HyperOs4Tokens.Shape.dialog)
 
     OverlayDialog(
         show = show,
+        modifier = ledgerGlassOverlayModifier(glassBackdrop, dialogShape),
         title = title,
-        backgroundColor = MiuixTheme.colorScheme.surface,
+        backgroundColor = if (glassBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
         enableWindowDim = true,
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
         insideMargin = DpSize(20.dp, 20.dp),
         defaultWindowInsetsPadding = true,
+        cornerRadius = HyperOs4Tokens.Shape.dialog,
         // AddRecordScreen 的内容仍由手动布局控制；使用当前最小 Miuix
         // Scaffold host 承载弹层，避免投递到外层 root host。
         renderInRootScaffold = false,
     ) {
-        Column {
+        CompositionLocalProvider(LocalLedgerGlassControlsEnabled provides true) {
+            Column {
             LedgerMiuixCalendar(
                 year = displayedYear,
                 month = displayedMonth,
@@ -97,6 +104,7 @@ fun LedgerMiuixDatePickerDialog(
                     onConfirm(localDateMillis(displayedYear, displayedMonth, selectedDay))
                 }) { Text("确定") }
             }
+            }
         }
     }
 }
@@ -115,6 +123,7 @@ private fun LedgerMiuixCalendar(
         }.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY
     }
     val days = remember(year, month) { daysInMonth(year, month) }
+    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     val weekdayLabels = listOf("日", "一", "二", "三", "四", "五", "六")
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,7 +170,9 @@ private fun LedgerMiuixCalendar(
                                 .padding(2.dp)
                                 .aspectRatio(1f),
                             color = if (selected) {
-                                MiuixTheme.colorScheme.primaryContainer
+                                MiuixTheme.colorScheme.primaryContainer.copy(
+                                    alpha = if (glassControlsEnabled) 0.72f else 1f,
+                                )
                             } else {
                                 Color.Transparent
                             },
@@ -223,6 +234,8 @@ fun LedgerMiuixDateTimePickerDialog(
     var selectedMonth by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.MONTH)) }
     var selectedHour by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.HOUR_OF_DAY)) }
     var selectedMinute by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.MINUTE)) }
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
+    val dialogShape = RoundedCornerShape(HyperOs4Tokens.Shape.dialog)
 
     LaunchedEffect(show, initialDate) {
         val current = Calendar.getInstance().apply { timeInMillis = initialDate }
@@ -239,18 +252,21 @@ fun LedgerMiuixDateTimePickerDialog(
 
     OverlayDialog(
         show = show,
+        modifier = ledgerGlassOverlayModifier(glassBackdrop, dialogShape),
         title = if (showTime == 0) "选择日期" else "选择时间",
-        backgroundColor = MiuixTheme.colorScheme.surface,
+        backgroundColor = if (glassBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
         enableWindowDim = true,
         onDismissRequest = onDismiss,
         outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
         insideMargin = DpSize(20.dp, 20.dp),
         defaultWindowInsetsPadding = true,
+        cornerRadius = HyperOs4Tokens.Shape.dialog,
         // AddRecordScreen 的内容仍由手动布局控制；使用当前最小 Miuix
         // Scaffold host 承载弹层，避免投递到外层 root host。
         renderInRootScaffold = false,
     ) {
-        Column {
+        CompositionLocalProvider(LocalLedgerGlassControlsEnabled provides true) {
+            Column {
             if (showTime == 0) {
                 LedgerMiuixCalendar(
                     year = selectedYear,
@@ -289,6 +305,7 @@ fun LedgerMiuixDateTimePickerDialog(
                         onConfirm(localDateTimeMillis(selectedYear, selectedMonth, selectedDate, selectedHour, selectedMinute))
                     }) { Text("确认") }
                 }
+            }
             }
         }
     }

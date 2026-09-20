@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.data.model.Category
+import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRowWithContour
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
@@ -49,6 +50,7 @@ fun ExpandableCategoryGrid(
     gridColumns: Int = 4,
     maxHeight: Dp? = null,
 ) {
+    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     val currentCategories = remember(categories, isIncome) {
         categories.filter { it.isIncome == isIncome }
     }
@@ -126,7 +128,9 @@ fun ExpandableCategoryGrid(
                             .fillMaxWidth()
                             .padding(top = 4.dp),
                         shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
-                        color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
+                        color = MiuixTheme.colorScheme.surfaceContainer.copy(
+                            alpha = if (glassControlsEnabled) 0.58f else 0.72f,
+                        ),
                     ) {
                         Column(
                             modifier = Modifier.padding(vertical = 12.dp),
@@ -163,9 +167,12 @@ fun ExpandableCategoryGrid(
 
 @Composable
 private fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit, icon: String = "default_icon") {
+    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     val itemBackground by animateColorAsState(
         targetValue = if (isSelected) {
-            MiuixTheme.colorScheme.surfaceVariant.copy(alpha = HyperOs4Tokens.Surface.selectedItemAlpha)
+            MiuixTheme.colorScheme.surfaceVariant.copy(
+                alpha = if (glassControlsEnabled) 0.64f else HyperOs4Tokens.Surface.selectedItemAlpha,
+            )
         } else {
             Color.Transparent
         },
@@ -178,7 +185,15 @@ private fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit
         label = "catIconTint"
     )
     val iconContainer by animateColorAsState(
-        targetValue = if (isSelected) MiuixTheme.colorScheme.surfaceContainer else MiuixTheme.colorScheme.surfaceVariant,
+        targetValue = if (isSelected) {
+            MiuixTheme.colorScheme.surfaceContainer.copy(
+                alpha = if (glassControlsEnabled) 0.72f else 1f,
+            )
+        } else {
+            MiuixTheme.colorScheme.surfaceVariant.copy(
+                alpha = if (glassControlsEnabled) 0.38f else 1f,
+            )
+        },
         animationSpec = tween(150),
         label = "catIconContainer"
     )
