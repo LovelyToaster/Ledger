@@ -918,6 +918,7 @@ fun LedgerMiuixListItem(
     supportingContent: (@Composable () -> Unit)? = null,
     leadingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
+    insideMargin: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     containerColor: Color = MiuixTheme.colorScheme.background,
@@ -945,7 +946,7 @@ fun LedgerMiuixListItem(
                     content()
                 }
             },
-            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            insideMargin = insideMargin,
             onClick = onClick,
             enabled = enabled,
         ) {
