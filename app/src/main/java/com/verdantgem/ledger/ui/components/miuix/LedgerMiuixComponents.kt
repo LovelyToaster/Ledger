@@ -1141,6 +1141,7 @@ fun LedgerMiuixCircularProgressIndicator(
     modifier: Modifier = Modifier,
     strokeWidth: Dp = 4.dp,
     color: Color? = null,
+    size: Dp = 30.dp,
 ) {
     val indicatorColors = MiuixProgressIndicatorDefaults.progressIndicatorColors(
         foregroundColor = color ?: MiuixTheme.colorScheme.primary,
@@ -1150,6 +1151,7 @@ fun LedgerMiuixCircularProgressIndicator(
         modifier = modifier,
         strokeWidth = strokeWidth,
         colors = indicatorColors,
+        size = size,
     )
 }
 

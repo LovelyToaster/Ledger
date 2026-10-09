@@ -284,6 +284,7 @@ fun DashboardScreen(
                                 if (isSyncing) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(20.dp),
+                                        size = 20.dp,
                                         strokeWidth = 2.dp,
                                         color = LedgerUiTheme.colorScheme.onSurface
                                     )

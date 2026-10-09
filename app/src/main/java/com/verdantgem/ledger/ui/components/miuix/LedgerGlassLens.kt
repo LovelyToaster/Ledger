@@ -92,6 +92,13 @@ float2 roundedRectGradient(float2 coord, float2 halfSize, float radius) {
 float lensCurve(float x) {
     return 1.0 - sqrt(1.0 - x * x);
 }
+
+// Preserve the backdrop sample at the boundary. Refraction peaks inside the
+// rim and returns to zero at both ends, so entering content is visible at once.
+float edgeRefraction(float distance, float height) {
+    float depth = clamp(-distance / height, 0.0, 1.0);
+    return lensCurve(1.0 - depth) * depth;
+}
 """
 
 private const val LEDGER_GLASS_LENS_SHADER = """
@@ -113,7 +120,7 @@ half4 main(float2 coord) {
     if (-distance >= refractionHeight) return content.eval(coord);
 
     distance = min(distance, 0.0);
-    float amount = lensCurve(1.0 - -distance / refractionHeight) * refractionAmount;
+    float amount = edgeRefraction(distance, refractionHeight) * refractionAmount;
     float gradientRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 gradient = normalize(
         roundedRectGradient(centered, halfSize, gradientRadius) +
@@ -143,7 +150,7 @@ half4 main(float2 coord) {
     if (-distance >= refractionHeight) return content.eval(coord);
 
     distance = min(distance, 0.0);
-    float amount = lensCurve(1.0 - -distance / refractionHeight) * refractionAmount;
+    float amount = edgeRefraction(distance, refractionHeight) * refractionAmount;
     float gradientRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 gradient = normalize(
         roundedRectGradient(centered, halfSize, gradientRadius) +

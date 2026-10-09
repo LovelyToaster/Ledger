@@ -62,8 +62,8 @@ internal fun ledgerGlassOverlayModifier(
                 )
                 blur(blurRadius.toPx(), blurRadius.toPx())
                 ledgerGlassLens(
-                    refractionHeight = 24.dp.toPx(),
-                    refractionAmount = 24.dp.toPx(),
+                    refractionHeight = 8.dp.toPx(),
+                    refractionAmount = 8.dp.toPx(),
                     chromaticAberration = chromaticAberration,
                 )
             },
