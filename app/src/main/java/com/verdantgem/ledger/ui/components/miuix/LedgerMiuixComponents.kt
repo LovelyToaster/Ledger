@@ -1202,10 +1202,10 @@ fun LedgerMiuixNavigationBar(
     val glassModifier = ledgerGlassOverlayModifier(
         backdrop = backdrop,
         shape = barShape,
-        surfaceColor = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.65f),
-        blurRadius = 4.dp,
-        saturation = 1.5f,
-        chromaticAberration = 0.2f,
+        surfaceColor = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.60f),
+        blurRadius = 14.dp,
+        saturation = 2.4f,
+        chromaticAberration = 0.85f,
         useTextureBlur = false,
     )
     MiuixSurface(
