@@ -1,4 +1,5 @@
 package com.verdantgem.ledger.ui.components.miuix
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -511,12 +512,7 @@ fun LedgerMiuixTextField(
     shape: Shape? = null,
     colors: Any? = null,
 ) {
-    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
-    val fieldBackgroundColor = if (glassControlsEnabled) {
-        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
-    } else {
-        MiuixTheme.colorScheme.secondaryContainer
-    }
+    val fieldBackgroundColor = LedgerUiTheme.colorScheme.surfaceVariant
     @Suppress("UNUSED_VARIABLE")
     val ignoredCompatibilityParameters = maxLines to minLines to colors
     val fieldModifier = if (shape == null) {
@@ -590,12 +586,7 @@ fun LedgerMiuixTextField(
     shape: Shape? = null,
     colors: Any? = null,
 ) {
-    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
-    val fieldBackgroundColor = if (glassControlsEnabled) {
-        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
-    } else {
-        MiuixTheme.colorScheme.secondaryContainer
-    }
+    val fieldBackgroundColor = LedgerUiTheme.colorScheme.surfaceVariant
     @Suppress("UNUSED_VARIABLE")
     val ignoredCompatibilityParameters = maxLines to minLines to colors
     val fieldModifier = if (shape == null) {

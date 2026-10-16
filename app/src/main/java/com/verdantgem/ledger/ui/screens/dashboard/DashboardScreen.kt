@@ -244,6 +244,7 @@ fun DashboardScreen(
                                         },
                                         label = "搜索备注或类别",
                                         modifier = Modifier.fillMaxWidth(),
+                                        color = LedgerUiTheme.colorScheme.surfaceVariant,
                                     )
                                 },
                                 onExpandedChange = { expanded ->
@@ -1487,7 +1488,6 @@ fun QuickInputBar(
     focusRequester: FocusRequester,
     isSending: Boolean = false,
 ) {
-    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     var isInputFocused by remember { mutableStateOf(false) }
     val inputShape = RoundedCornerShape(28.dp)
     Surface(
@@ -1495,11 +1495,7 @@ fun QuickInputBar(
             .fillMaxWidth()
             .height(56.dp),
         shape = inputShape,
-        color = if (glassControlsEnabled) {
-            MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
-        } else {
-            MiuixTheme.colorScheme.surfaceContainer
-        },
+        color = LedgerUiTheme.colorScheme.surfaceVariant,
         contentColor = MiuixTheme.colorScheme.onSurface,
         border = BorderStroke(
             width = 2.dp,
