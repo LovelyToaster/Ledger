@@ -42,7 +42,6 @@ import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.MaterialTheme
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
 import top.yukonga.miuix.kmp.basic.InputField as MiuixSearchInputField
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -226,59 +225,42 @@ fun DashboardScreen(
                 } else if (isSearchExpanded) {
                     TopAppBar(
                         title = {
-                            MiuixSearchBar(
-                                inputField = {
-                                    MiuixSearchInputField(
-                                        query = searchQuery,
-                                        onQueryChange = { viewModel.setSearchQuery(it) },
-                                        onSearch = { viewModel.setSearchQuery(it) },
-                                        expanded = isSearchExpanded,
-                                        onExpandedChange = { expanded ->
-                                            if (!expanded) {
-                                                isSearchExpanded = false
-                                                viewModel.setSearchQuery("")
-                                                viewModel.clearAdvancedSearch()
-                                            } else {
-                                                isSearchExpanded = true
-                                            }
-                                        },
-                                        label = "搜索备注或类别",
-                                        modifier = Modifier.fillMaxWidth(),
-                                        color = LedgerUiTheme.colorScheme.surfaceVariant,
-                                    )
-                                },
-                                onExpandedChange = { expanded ->
-                                    if (!expanded) {
-                                        isSearchExpanded = false
-                                        viewModel.setSearchQuery("")
-                                        viewModel.clearAdvancedSearch()
-                                    } else {
-                                        isSearchExpanded = true
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                insideMargin = DpSize(0.dp, 0.dp),
-                                expanded = isSearchExpanded,
-                                outsideEndAction = {
-                                    IconButton(onClick = { showAdvancedSearch = true }) {
-                                        Icon(Icons.Default.Tune, contentDescription = "高级搜索")
-                                    }
-                                },
-                                content = {},
-                            )
-                        },
-                        // 搜索输入由 Miuix SearchBar 管理；仅为返回图标预留左侧触控区。
-                        titleStartPadding = 52.dp,
-                        titleEndPadding = 16.dp,
-                        navigationIcon = {
-                            IconButton(onClick = { 
-                                isSearchExpanded = false
-                                viewModel.setSearchQuery("")
-                                viewModel.clearAdvancedSearch()
-                            }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                IconButton(onClick = {
+                                    isSearchExpanded = false
+                                    viewModel.setSearchQuery("")
+                                    viewModel.clearAdvancedSearch()
+                                }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                                }
+                                MiuixSearchInputField(
+                                    query = searchQuery,
+                                    onQueryChange = { viewModel.setSearchQuery(it) },
+                                    onSearch = { viewModel.setSearchQuery(it) },
+                                    expanded = isSearchExpanded,
+                                    onExpandedChange = { expanded ->
+                                        if (!expanded) {
+                                            isSearchExpanded = false
+                                            viewModel.setSearchQuery("")
+                                            viewModel.clearAdvancedSearch()
+                                        } else {
+                                            isSearchExpanded = true
+                                        }
+                                    },
+                                    label = "搜索备注或类别",
+                                    modifier = Modifier.weight(1f),
+                                    color = LedgerUiTheme.colorScheme.surfaceVariant,
+                                )
+                                IconButton(onClick = { showAdvancedSearch = true }) {
+                                    Icon(Icons.Default.Tune, contentDescription = "高级搜索")
+                                }
                             }
-                        }
+                        },
+                        centerComposableTitle = true,
                     )
                 } else {
                     TopAppBar(
