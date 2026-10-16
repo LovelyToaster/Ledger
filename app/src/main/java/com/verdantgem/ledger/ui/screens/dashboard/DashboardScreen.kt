@@ -72,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import android.content.pm.PackageManager
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -95,6 +97,7 @@ import com.verdantgem.ledger.ui.components.QuickCategoryPicker
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDatePickerDialog
 import com.verdantgem.ledger.ui.theme.dimens
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -131,6 +134,8 @@ fun DashboardScreen(
     var isSearchExpanded by remember { mutableStateOf(false) }
     var inputText by remember { mutableStateOf(TextFieldValue("")) }
     var isSheetOpen by remember { mutableStateOf(false) }
+    var isQuickRecordSaving by remember { mutableStateOf(false) }
+    val quickRecordScope = rememberCoroutineScope()
     var quickCategoryName by remember { mutableStateOf("") }
     var quickBillDate by remember { mutableStateOf(System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -184,7 +189,7 @@ fun DashboardScreen(
         showAdvancedSearch = false
     }
     BackHandler(enabled = isSheetOpen) {
-        isSheetOpen = false
+        if (!isQuickRecordSaving) isSheetOpen = false
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -431,16 +436,48 @@ fun DashboardScreen(
                 show = isSheetOpen,
                 text = inputText,
                 onTextChange = { inputText = it },
+                isSending = isQuickRecordSaving,
                 onSend = { categoryName, isIncome, billDate ->
-                    viewModel.quickRecord(inputText.text, categoryName, isIncome, billDate = billDate)
-                    inputText = TextFieldValue("")
-                    isSheetOpen = false
+                    if (!isQuickRecordSaving) {
+                        val submittedText = inputText.text
+                        val parsed = SmartParser.parse(submittedText)
+                        if (parsed == null || !parsed.amount.isFinite() || parsed.amount <= 0.0) {
+                            Toast.makeText(context, "请输入有效金额，如：早餐 15", Toast.LENGTH_SHORT).show()
+                        } else {
+                            // 同步锁住按钮和回车入口；写入完成后再关闭，并始终释放锁。
+                            isQuickRecordSaving = true
+                            val manualCategory = quickCategoryName
+                            quickRecordScope.launch {
+                                try {
+                                    val success = viewModel.quickRecord(submittedText, categoryName, isIncome, billDate)
+                                    if (success) {
+                                        if (parsed.note != "未命名支出" && parsed.note.length >= 2 && manualCategory.isNotBlank()) {
+                                            viewModel.recordBrandUserChoice(parsed.note, manualCategory)
+                                        }
+                                        inputText = TextFieldValue("")
+                                        isSheetOpen = false
+                                    } else {
+                                        Toast.makeText(context, "保存失败，请检查是否有可用分类", Toast.LENGTH_SHORT).show()
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    Log.e("DashboardScreen", "快速记账保存失败", e)
+                                    Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
+                                } finally {
+                                    isQuickRecordSaving = false
+                                }
+                            }
+                        }
+                    }
                 },
                 onExpand = {
-                    isSheetOpen = false
-                    onNavigateToAddRecord()
+                    if (!isQuickRecordSaving) {
+                        isSheetOpen = false
+                        onNavigateToAddRecord()
+                    }
                 },
-                onDismiss = { isSheetOpen = false },
+                onDismiss = { if (!isQuickRecordSaving) isSheetOpen = false },
                 focusRequester = focusRequester,
                 categories = allCategories,
                 brandMappings = allBrandMappings,
@@ -449,9 +486,6 @@ fun DashboardScreen(
                 onCategoryChange = { quickCategoryName = it },
                 billDate = quickBillDate,
                 onDateClick = { showDatePicker = true },
-                onRecordUserChoice = { brandName, categoryName ->
-                    viewModel.recordBrandUserChoice(brandName, categoryName)
-                },
             )
 
             AdvancedSearchDialog(
@@ -753,6 +787,7 @@ private fun GridCategoryPicker(
 @Composable
 private fun QuickRecordOverlay(
     show: Boolean,
+    isSending: Boolean,
     text: TextFieldValue,
     onTextChange: (TextFieldValue) -> Unit,
     onSend: (categoryName: String?, isIncome: Boolean, billDate: Long) -> Unit,
@@ -766,12 +801,10 @@ private fun QuickRecordOverlay(
     onCategoryChange: (String) -> Unit,
     billDate: Long,
     onDateClick: () -> Unit,
-    onRecordUserChoice: (brandName: String, categoryName: String) -> Unit = { _, _ -> },
 ) {
     val d = MaterialTheme.dimens
     val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     var showCategoryPicker by remember { mutableStateOf(false) }
-    var isSending by remember { mutableStateOf(false) }
     val parseResult = remember(text.text) { SmartParser.parse(text.text) }
     val parsedNote = parseResult?.note?.takeIf { it != "未命名支出" }
     val parsedAmount = parseResult?.amount
@@ -836,15 +869,12 @@ private fun QuickRecordOverlay(
                         onTextChange = onTextChange,
                         onSend = {
                             if (isSending || text.text.isBlank()) return@QuickInputBar
-                            isSending = true
                             val finalCategory = selectedCategory.ifBlank { matchedCategory?.name }
-                            if (parsedNote != null && parsedNote.length >= 2 && selectedCategory.isNotBlank()) {
-                                onRecordUserChoice(parsedNote, selectedCategory)
-                            }
                             onSend(finalCategory, isIncomeCat, billDate)
                         },
                         onExpand = onExpand,
-                        focusRequester = focusRequester
+                        focusRequester = focusRequester,
+                        isSending = isSending,
                     )
 
                 Spacer(modifier = Modifier.height(d.spacingSm))
@@ -1454,7 +1484,8 @@ fun QuickInputBar(
     onTextChange: (TextFieldValue) -> Unit,
     onSend: () -> Unit,
     onExpand: () -> Unit,
-    focusRequester: FocusRequester
+    focusRequester: FocusRequester,
+    isSending: Boolean = false,
 ) {
     val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     var isInputFocused by remember { mutableStateOf(false) }
@@ -1485,6 +1516,7 @@ fun QuickInputBar(
         ) {
             IconButton(
                 onClick = onExpand,
+                enabled = !isSending,
                 backgroundColor = Color.Transparent,
                 cornerRadius = 28.dp,
                 minWidth = 40.dp,
@@ -1499,6 +1531,7 @@ fun QuickInputBar(
             BasicTextField(
                 value = text,
                 onValueChange = onTextChange,
+                enabled = !isSending,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -1529,7 +1562,7 @@ fun QuickInputBar(
             )
             IconButton(
                 onClick = onSend,
-                enabled = text.text.isNotBlank()
+                enabled = text.text.isNotBlank() && !isSending
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Send,

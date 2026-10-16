@@ -20,6 +20,8 @@ import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
 import com.verdantgem.ledger.ui.components.miuix.ledgerGlassOverlayModifier
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -86,12 +88,14 @@ fun WebDavConfigScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal, vertical = 8.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal, vertical = 16.dp)
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = HyperOs4Tokens.Shape.card,
             ) {
+            Spacer(modifier = Modifier.height(8.dp))
             ListItem(
                 headlineContent = { Text("WebDAV参数配置") },
                 supportingContent = {
@@ -104,7 +108,7 @@ fun WebDavConfigScreen(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 },
                 onClick = { showDialog = true },
-                containerColor = LedgerUiTheme.colorScheme.surface,
+                containerColor = Color.Transparent,
             )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = d.spacingMd, vertical = d.spacingSm), thickness = 0.5.dp)
@@ -124,7 +128,7 @@ fun WebDavConfigScreen(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                 },
                 onClick = { showIdentityDialog = true },
-                containerColor = LedgerUiTheme.colorScheme.surface,
+                containerColor = Color.Transparent,
             )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = d.spacingMd, vertical = d.spacingSm), thickness = 0.5.dp)
@@ -192,7 +196,7 @@ fun WebDavConfigScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.End
             ) {
                 OutlinedButton(
