@@ -1,34 +1,31 @@
 package com.verdantgem.ledger.ui.components
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentWidth
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface
-import top.yukonga.miuix.kmp.basic.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/**
- * 统一的两段式切换胶囊（支出/收入等），带选中色过渡动画。
- * 替代 StatisticsScreen 的 CompactToggle 和 AddRecordScreen 顶栏的手写切换。
- */
+/** Original compact dimensions with one sliding indicator and no click indication. */
 @Composable
 fun SegmentedToggle(
     leftLabel: String,
@@ -41,86 +38,75 @@ fun SegmentedToggle(
     fontSize: TextUnit = 11.sp,
     fillWidth: Boolean = false,
 ) {
-    val widthModifier = if (fillWidth) {
-        Modifier.fillMaxWidth()
-    } else {
-        Modifier.wrapContentWidth()
+    val labels = remember(leftLabel, rightLabel) { listOf(leftLabel, rightLabel) }
+    val labelStyle = MiuixTheme.textStyles.main.copy(fontSize = fontSize)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // Match the original minimum width and allow large-font labels to grow.
+    val textWidth = remember(labels, labelStyle, textMeasurer, density) {
+        val boldStyle = labelStyle.copy(fontWeight = FontWeight.Bold)
+        val widthPx = labels.maxOf { textMeasurer.measure(it, boldStyle, maxLines = 1).size.width }
+        with(density) { widthPx.toDp() }
     }
-    LedgerMiuixSurface(
-        modifier = modifier
-            .height(height)
-            .then(widthModifier),
-        cornerRadius = height / 2,
-        // HyperOS4 的紧凑切换只绘制选中胶囊，未选中区域保持页面底色，
-        // 避免整个标题栏/明细行被一层灰色外壳撑满。
-        color = Color.Transparent,
-        contentColor = MiuixTheme.colorScheme.onSurfaceSecondary,
-    ) {
-        Row(
-            modifier = if (fillWidth) Modifier.fillMaxSize() else Modifier.wrapContentWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ToggleSegment(
-                modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
-                label = leftLabel,
-                selected = !isRightSelected,
-                onClick = { onSelect(false) },
-                height = height,
-                minWidth = segmentMinWidth,
-                fontSize = fontSize
-            )
-            ToggleSegment(
-                modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
-                label = rightLabel,
-                selected = isRightSelected,
-                onClick = { onSelect(true) },
-                height = height,
-                minWidth = segmentMinWidth,
-                fontSize = fontSize
-            )
-        }
-    }
-}
+    val naturalSegmentWidth = maxOf(segmentMinWidth, textWidth + 16.dp)
+    val widthModifier = if (fillWidth) Modifier.fillMaxWidth()
+        else Modifier.width((naturalSegmentWidth + 4.dp) * 2)
 
-@Composable
-private fun ToggleSegment(
-    modifier: Modifier = Modifier,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    height: Dp,
-    minWidth: Dp,
-    fontSize: TextUnit,
-) {
-    val background by animateColorAsState(
-        targetValue = if (selected) MiuixTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = tween(150),
-        label = "segmentBg"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) MiuixTheme.colorScheme.onPrimary
-                      else MiuixTheme.colorScheme.onSurfaceSecondary,
-        animationSpec = tween(150),
-        label = "segmentFg"
-    )
-    LedgerMiuixSurface(
-        onClick = { if (!selected) onClick() },
+    BoxWithConstraints(
         modifier = modifier
-            .padding(2.dp)
-            .defaultMinSize(minWidth = minWidth)
-            .fillMaxHeight(),
-        cornerRadius = (height - 4.dp) / 2,
-        color = background,
-        contentColor = contentColor,
+            .then(widthModifier)
+            .height(height)
+            .clip(RoundedCornerShape(height / 2))
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .padding(2.dp),
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                fontSize = fontSize,
-                color = contentColor,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
+        val gap = 4.dp
+        val segmentWidth = ((maxWidth - gap) / 2).coerceAtLeast(0.dp)
+        val indicatorOffset by animateDpAsState(
+            targetValue = if (isRightSelected) segmentWidth + gap else 0.dp,
+            animationSpec = tween(200),
+            label = "incomeSelectionOffset",
+        )
+        // A single opaque indicator slides beneath the labels. No overlapping fades.
+        Box(
+            modifier = Modifier
+                .offset(x = indicatorOffset)
+                .width(segmentWidth)
+                .fillMaxHeight()
+                .background(
+                    MiuixTheme.colorScheme.surfaceVariant,
+                    RoundedCornerShape((height - 4.dp) / 2),
+                ),
+        )
+        Row(
+            modifier = Modifier.fillMaxSize().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            labels.forEachIndexed { index, label ->
+                val selected = isRightSelected == (index == 1)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .selectable(
+                            selected = selected,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { if (!selected) onSelect(index == 1) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = labelStyle,
+                        color = if (selected) MiuixTheme.colorScheme.onSurface
+                            else MiuixTheme.colorScheme.onSurfaceSecondary,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRowWithContour
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -61,11 +60,12 @@ fun ExpandableCategoryGrid(
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (showIncomeToggle && onIsIncomeChange != null) {
-            LedgerMiuixTabRowWithContour(
-                tabs = listOf("支出", "收入"),
-                selectedTabIndex = if (isIncome) 1 else 0,
-                onTabSelected = { index -> onIsIncomeChange(index == 1) },
-                modifier = Modifier.fillMaxWidth(),
+            SegmentedToggle(
+                leftLabel = "支出",
+                rightLabel = "收入",
+                isRightSelected = isIncome,
+                onSelect = onIsIncomeChange,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
 

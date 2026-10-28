@@ -76,7 +76,7 @@ fun CategoryEditScreen(
                 centerComposableTitle = true,
                 title = {
                     Box(
-                        modifier = Modifier.offset(y = (-4).dp),
+                        modifier = Modifier,
                         contentAlignment = Alignment.Center,
                     ) {
                         SegmentedToggle(

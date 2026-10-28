@@ -985,11 +985,7 @@ fun LedgerMiuixCheckbox(
     )
 }
 
-/**
- * Compact page-local mode tabs. The stock Miuix TabRow owns a page-width
- * shell; this keeps Miuix surfaces, theme colors, semantics, and selection
- * motion while allowing a centered compact geometry for statistics.
- */
+/** Compact capsule selector for page-local modes such as statistics periods. */
 @Composable
 fun LedgerMiuixCompactTabRow(
     tabs: List<String>,
@@ -997,99 +993,43 @@ fun LedgerMiuixCompactTabRow(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 240.dp,
-    height: Dp = 40.dp,
 ) {
-    val safeTabCount = tabs.size.coerceAtLeast(1)
-    val selectedIndex = selectedTabIndex.coerceIn(0, safeTabCount - 1)
-    BoxWithConstraints(
-        modifier = modifier
-            .width(width)
-            .height(height)
-            .padding(2.dp),
-    ) {
-        val spacing = 2.dp
-        val tabWidth = ((maxWidth - spacing * (safeTabCount - 1)) / safeTabCount)
-            .coerceAtLeast(0.dp)
-        val indicatorOffset by animateDpAsState(
-            targetValue = (tabWidth + spacing) * selectedIndex,
-            animationSpec = tween(HyperOs4Tokens.Motion.selectionDurationMillis),
-            label = "compactTabSelectionOffset",
+    Box(modifier = modifier.width(width)) {
+        LedgerMiuixTabRowWithContour(
+            tabs = tabs,
+            height = 40.dp,
+            selectedTabIndex = selectedTabIndex,
+            onTabSelected = onTabSelected,
         )
-
-        MiuixSurface(
-            modifier = Modifier
-                .width(tabWidth)
-                .fillMaxHeight()
-                .offset(x = indicatorOffset),
-            color = MiuixTheme.colorScheme.primary,
-            shape = RoundedCornerShape(HyperOs4Tokens.Shape.capsule),
-        ) {}
-
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEachIndexed { index, label ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable(
-                            interactionSource = remember(label) { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = { onTabSelected(index) },
-                        )
-                        .semantics {
-                            selected = index == selectedIndex
-                            role = Role.Tab
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MiuixText(
-                        text = label,
-                        color = if (index == selectedIndex) {
-                            MiuixTheme.colorScheme.onPrimary
-                        } else {
-                            MiuixTheme.colorScheme.onSurfaceSecondary
-                        },
-                        fontSize = 14.sp,
-                    )
-                }
-            }
-        }
     }
 }
 
-/**
- * Miuix's contour tab row is the library component intended for compact
- * categorization controls. It keeps the selected indicator and its transition
- * inside Miuix instead of turning the category switch into a custom segmented
- * control.
- */
+/** Miuix owns selection motion, tab semantics and the inset capsule geometry. */
 @Composable
 fun LedgerMiuixTabRowWithContour(
     tabs: List<String>,
     selectedTabIndex: Int,
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    height: Dp = MiuixTabRowDefaults.TabRowWithContourHeight,
 ) {
-    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
+    if (tabs.isEmpty()) return
+    val selectedIndex = selectedTabIndex.coerceIn(tabs.indices)
     MiuixTabRowWithContour(
         tabs = tabs,
-        selectedTabIndex = selectedTabIndex,
-        onTabSelected = onTabSelected,
+        selectedTabIndex = selectedIndex,
+        onTabSelected = { index -> if (index != selectedIndex) onTabSelected(index) },
         modifier = modifier,
+        // Equal segments fit the caller's bounds instead of overflowing compact rows.
+        minWidth = 0.dp,
+        maxWidth = Dp.Infinity,
+        height = height,
+        cornerRadius = (height - 10.dp).coerceAtLeast(0.dp) / 2,
         colors = MiuixTabRowDefaults.tabRowColors(
-            backgroundColor = MiuixTheme.colorScheme.surfaceVariant.copy(
-                alpha = if (glassControlsEnabled) 0.36f else 0.48f,
-            ),
+            backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
             contentColor = MiuixTheme.colorScheme.onSurfaceSecondary,
-            selectedBackgroundColor = MiuixTheme.colorScheme.surfaceVariant.copy(
-                alpha = if (glassControlsEnabled) 0.64f else 1f,
-            ),
-            selectedContentColor = MiuixTheme.colorScheme.onSurfaceContainer,
+            selectedBackgroundColor = MiuixTheme.colorScheme.surfaceVariant,
+            selectedContentColor = MiuixTheme.colorScheme.onSurface,
         ),
     )
 }

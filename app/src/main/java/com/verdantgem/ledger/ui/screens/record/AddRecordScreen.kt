@@ -204,7 +204,7 @@ fun AddRecordScreen(
                 centerComposableTitle = true,
                 title = {
                     Box(
-                        modifier = Modifier.offset(y = (-4).dp),
+                        modifier = Modifier,
                         contentAlignment = Alignment.Center,
                     ) {
                         SegmentedToggle(
@@ -214,7 +214,7 @@ fun AddRecordScreen(
                             onSelect = { isIncome = it },
                             height = 32.dp,
                             segmentMinWidth = 58.dp,
-                            fontSize = 14.sp
+                            fontSize = 14.sp,
                         )
                     }
                 },
