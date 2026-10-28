@@ -27,6 +27,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,6 +62,7 @@ import com.verdantgem.ledger.ui.components.SegmentedToggle
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import com.verdantgem.ledger.ui.theme.dimens
 import kotlinx.coroutines.flow.first
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import java.text.SimpleDateFormat
@@ -283,6 +286,42 @@ private fun computeStatsTimeRange(mode: StatsMode, date: Calendar): Pair<Long, L
                 set(Calendar.MILLISECOND, 999)
             }
             Pair(calStart.timeInMillis, calEnd.timeInMillis)
+        }
+    }
+}
+
+/** A compact toggle without the Surface click indication or color transition. */
+@Composable
+private fun DetailToggle(selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(width = 46.dp, height = 28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .toggleable(
+                value = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Checkbox,
+                onValueChange = { onClick() },
+            )
+            .padding(2.dp),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                if (selected) MiuixTheme.colorScheme.surfaceVariant else Color.Transparent,
+                RoundedCornerShape(12.dp),
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "详细",
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                color = if (selected) MiuixTheme.colorScheme.onSurface
+                    else MiuixTheme.colorScheme.onSurfaceSecondary,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -663,21 +702,10 @@ fun CategoryRankingList(
                     fontWeight = FontWeight.Bold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
+                    DetailToggle(
+                        selected = showDetail,
                         onClick = { viewModel.toggleDetail() },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (showDetail) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.height(28.dp)
-                    ) {
-                        Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                "详细",
-                                fontSize = 11.sp,
-                                color = if (showDetail) LedgerUiTheme.colorScheme.onPrimary else LedgerUiTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (showDetail) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-                    }
+                    )
                     SegmentedToggle(
                         leftLabel = "支出",
                         rightLabel = "收入",
