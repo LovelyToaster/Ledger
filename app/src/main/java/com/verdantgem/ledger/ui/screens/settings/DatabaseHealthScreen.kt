@@ -61,6 +61,25 @@ fun DatabaseHealthScreen(
     var showRepairConfirm by remember { mutableStateOf(false) }
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
 
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("数据库检查") },
+                titleText = "数据库检查",
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.inspect() }, enabled = !isChecking && !isRepairing) {
+                        Icon(Icons.Default.Refresh, contentDescription = "重新检查")
+                    }
+                }
+            )
+        },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
     AlertDialog(
             show = showRepairConfirm && report != null,
             onDismissRequest = { if (!isRepairing) showRepairConfirm = false },
@@ -98,25 +117,7 @@ fun DatabaseHealthScreen(
             }
         )
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("数据库检查") },
-                titleText = "数据库检查",
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.inspect() }, enabled = !isChecking && !isRepairing) {
-                        Icon(Icons.Default.Refresh, contentDescription = "重新检查")
-                    }
-                }
-            )
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { padding ->
+
         when {
             isChecking && report == null -> {
                 Column(

@@ -77,7 +77,7 @@ class LedgerRepository @Inject constructor(
         )
     }
 
-    private suspend fun logRecordChange(record: com.verdantgem.ledger.data.model.Record, operation: String) {
+    private suspend fun logRecordChange(record: com.verdantgem.ledger.data.model.Record, operation: String, strict: Boolean = false) {
         try {
             val syncRecord = record.toSync()
             val jsonStr = syncJson.encodeToString(
@@ -88,6 +88,7 @@ class LedgerRepository @Inject constructor(
                 buildLogEntry("record", record.syncUuid, operation, jsonStr, record.updatedAt)
             )
         } catch (e: Exception) {
+            if (strict) throw e
             // 日志写入失败不阻断业务操作
         }
     }
@@ -419,36 +420,39 @@ class LedgerRepository @Inject constructor(
      */
     suspend fun repairDuplicateRecords(): DatabaseRepairResult = databaseRepairMutex.withLock {
         withContext(Dispatchers.IO) {
-            val before = buildDatabaseHealthReport(recordDao.getAllRecordsForSync())
-            val duplicateRecords = before.duplicateGroups
-                .flatMap { it.duplicateRecords }
-                .distinctBy { it.id }
+            val result = database.withTransaction {
+                val before = buildDatabaseHealthReport(recordDao.getAllRecordsForSync())
+                val duplicateRecords = before.duplicateGroups
+                    .flatMap { it.duplicateRecords }
+                    .distinctBy { it.id }
 
-            if (duplicateRecords.isEmpty()) {
-                return@withContext DatabaseRepairResult(0, 0)
-            }
+                if (duplicateRecords.isEmpty()) {
+                    return@withTransaction DatabaseRepairResult(0, 0)
+                }
 
-            val now = System.currentTimeMillis()
-            database.withTransaction {
+                val now = maxOf(System.currentTimeMillis(), duplicateRecords.maxOf { it.updatedAt })
                 // 先写变更日志，再软删除，确保自动同步能传播修复结果。
                 duplicateRecords.forEach { record ->
-                    logRecordChange(record.copy(deleted = true, updatedAt = now), "delete")
+                    logRecordChange(record.copy(deleted = true, updatedAt = now), "delete", strict = true)
                 }
                 // 分批执行，避免重复记录很多时超过 SQLite 的绑定参数上限。
                 duplicateRecords
                     .map { it.id }
                     .chunked(500)
                     .forEach { ids -> recordDao.softDeleteRecords(ids, now) }
+                val after = buildDatabaseHealthReport(recordDao.getAllRecordsForSync())
+                DatabaseRepairResult(
+                    deletedDuplicateCount = duplicateRecords.size,
+                    remainingDuplicateCount = after.duplicateRecordCount
+                )
             }
-            changeNotifier.notifyChange()
-
-            val after = buildDatabaseHealthReport(recordDao.getAllRecordsForSync())
-            DatabaseRepairResult(
-                deletedDuplicateCount = duplicateRecords.size,
-                remainingDuplicateCount = after.duplicateRecordCount
-            )
+            if (result.deletedDuplicateCount > 0) changeNotifier.notifyChange()
+            result
         }
     }
+
+    internal suspend fun <T> withSyncTransaction(block: suspend () -> T): T =
+        database.withTransaction { block() }
 
     private fun buildDatabaseHealthReport(records: List<Record>): DatabaseHealthReport {
         val activeRecords = records.filter { !it.deleted }

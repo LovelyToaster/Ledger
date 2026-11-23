@@ -79,9 +79,7 @@ class SyncManager @Inject constructor(
                 debounceJob = scope.launch {
                     delay(5_000L)
                     val cfg = readConfig() ?: return@launch
-                    if (fullSync(cfg.url, cfg.user, cfg.pass, cfg.cryptoPw) is SyncResult.Success) {
-                        dirty = false
-                    }
+                    fullSync(cfg.url, cfg.user, cfg.pass, cfg.cryptoPw)
                 }
             }
         }
@@ -94,9 +92,7 @@ class SyncManager @Inject constructor(
             if (dirty) {
                 if (cfg.autoSync) {
                     debounceJob?.cancel()
-                    if (fullSync(cfg.url, cfg.user, cfg.pass, cfg.cryptoPw) is SyncResult.Success) {
-                        dirty = false
-                    }
+                    fullSync(cfg.url, cfg.user, cfg.pass, cfg.cryptoPw)
                 }
             }
             if (cfg.autoBackup) {
@@ -394,7 +390,15 @@ class SyncManager @Inject constructor(
         url: String, user: String, pass: String,
         cryptoPassword: String?, username: String, dispatcher: CoroutineContext
     ): SyncResult = withContext(dispatcher) {
-        val unsynced = syncChangeLogDao.getUnsyncedChanges()
+        // Clear before reading: a concurrent local change sets it again and
+        // must not be erased when this upload finishes.
+        dirty = false
+        val unsynced = try {
+            syncChangeLogDao.getUnsyncedChanges()
+        } catch (e: Exception) {
+            dirty = true
+            throw e
+        }
         if (unsynced.isEmpty()) return@withContext SyncResult.Success
 
         val baseDir = ensureSubPath(url, username)
@@ -455,6 +459,7 @@ class SyncManager @Inject constructor(
                 val batchUrl = batchFileUrl(baseDir, getDeviceId(), nextBatch)
                 val uploadResult = webDavClient.backup(batchUrl, user, pass, tempFile)
                 if (uploadResult.isFailure) {
+                    dirty = true
                     return@withContext SyncResult.Error(uploadResult.exceptionOrNull()?.message ?: "Batch upload failed")
                 }
             } finally {
@@ -463,11 +468,11 @@ class SyncManager @Inject constructor(
 
             // 标记已推送
             syncChangeLogDao.markSynced(maxSeq)
-            dirty = false
 
             prefs.edit().putLong("last_sync_time", System.currentTimeMillis()).apply()
             SyncResult.Success
         } catch (e: Exception) {
+            dirty = true
             SyncResult.Error(e.message ?: "Push changes failed")
         }
     }
@@ -630,7 +635,7 @@ class SyncManager @Inject constructor(
         remoteCategories: List<SyncCategory>,
         remoteBudgets: List<SyncBudget>,
         remoteCategoryBudgets: List<SyncBudget>
-    ) {
+    ) = repository.withSyncTransaction {
         val localRecords = repository.getAllRecordsForSync()
         val recordsByUuid = localRecords
             .filter { it.syncUuid.isNotBlank() }
@@ -648,7 +653,7 @@ class SyncManager @Inject constructor(
                 }
             }
 
-            if (local == null || remote.updatedAt > local.updatedAt || (local.deleted && !remote.deleted)) {
+            if (shouldApplyRemoteRecord(local?.updatedAt, local?.deleted, remote.updatedAt, remote.deleted)) {
                 val record = remote.toRecord().copy(updatedAt = remote.updatedAt)
                 val syncUuid = when {
                     record.syncUuid.isNotBlank() -> record.syncUuid
