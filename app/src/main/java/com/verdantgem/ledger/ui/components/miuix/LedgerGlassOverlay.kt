@@ -28,6 +28,18 @@ internal val LocalLedgerGlassBackdrop = compositionLocalOf<LayerBackdrop?> { nul
 /** Marks controls drawn inside a glass overlay so their own chrome stays translucent. */
 internal val LocalLedgerGlassControlsEnabled = compositionLocalOf { false }
 
+@Composable
+internal fun ledgerFloatingBarGlassModifier(backdrop: LayerBackdrop?, shape: Shape): Modifier =
+    ledgerGlassOverlayModifier(
+        backdrop = backdrop,
+        shape = shape,
+        surfaceColor = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.60f),
+        blurRadius = 14.dp,
+        saturation = 2.4f,
+        chromaticAberration = 0.85f,
+        useTextureBlur = false,
+    )
+
 /**
  * The same liquid-glass pipeline used by the floating navigation bar.
  *

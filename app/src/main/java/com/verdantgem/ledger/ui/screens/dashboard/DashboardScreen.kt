@@ -12,7 +12,6 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixOutlinedButton as OutlinedButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingActionButton as FloatingActionButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
@@ -21,6 +20,7 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
 import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassBackdrop
 import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
 import com.verdantgem.ledger.ui.components.miuix.ledgerGlassOverlayModifier
+import com.verdantgem.ledger.ui.components.miuix.ledgerFloatingBarGlassModifier
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,6 +47,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -203,7 +206,13 @@ fun DashboardScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val pageColor = LedgerUiTheme.colorScheme.background
+    val buttonBackdrop = if (isRuntimeShaderSupported()) rememberLayerBackdrop {
+        drawRect(pageColor)
+        drawContent()
+    } else null
     Box(modifier = Modifier.fillMaxSize().zIndex(1f)) {
+        Box(Modifier.fillMaxSize().then(if (buttonBackdrop != null) Modifier.layerBackdrop(buttonBackdrop) else Modifier)) {
             Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
@@ -500,23 +509,33 @@ fun DashboardScreen(
                 onDismiss = { showDatePicker = false },
             )
         }
+        }
 
             // FAB 是悬浮底栏的上层操作入口，不能交给 Scaffold 按屏幕底边定位。
             if (!isSheetOpen && !showAdvancedSearch) {
-                FloatingActionButton(
+                Surface(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(
                             end = 16.dp,
                             bottom = innerPadding.calculateBottomPadding() + 16.dp
-                        ),
+                        )
+                        .size(56.dp)
+                        .then(ledgerFloatingBarGlassModifier(buttonBackdrop, CircleShape)),
                     onClick = { isSheetOpen = true },
+                    shape = CircleShape,
+                    color = if (buttonBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
+                    contentColor = MiuixTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MiuixTheme.colorScheme.outline.copy(alpha = HyperOs4Tokens.Surface.floatingBarBorderAlpha)),
+                    shadowElevation = if (buttonBackdrop != null) 0.dp else 6.dp,
                 ) {
-                    Icon(
-                        Icons.Default.Add,
-                        contentDescription = "记账",
-                        tint = LedgerUiTheme.colorScheme.onPrimary,
-                    )
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "记账",
+                            tint = LedgerUiTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
 
