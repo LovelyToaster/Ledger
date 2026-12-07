@@ -18,8 +18,10 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.colorControls
 import top.yukonga.miuix.kmp.blur.drawBackdrop
-import top.yukonga.miuix.kmp.blur.highlight.Highlight
 import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.material.EdgeStrokes
+import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
+import top.yukonga.miuix.kmp.material.edgeStroke
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** The page backdrop shared by the navigation bar and Miuix overlay surfaces. */
@@ -68,7 +70,7 @@ internal fun ledgerGlassOverlayModifier(
     } else {
         surfaceColor
     }
-    val edgeHighlight = if (isDark) Highlight.GlassStrokeMiddleDark else Highlight.Default
+    val edgeStroke = if (isDark) GlassEdgeStrokes.MiddleDark else EdgeStrokes.Default
     // A static surface reflection, independent of backdrop sampling and motion.
     val reflection = remember(isDark) {
         Brush.linearGradient(
@@ -103,7 +105,6 @@ internal fun ledgerGlassOverlayModifier(
                     chromaticAberration = chromaticAberration,
                 )
             },
-            highlight = { edgeHighlight },
             onDrawSurface = {
                 // Mix with the blurred backdrop before the surface tint,
                 // using canvas blending without an additional shader pass.
@@ -127,7 +128,7 @@ internal fun ledgerGlassOverlayModifier(
                     ),
                 )
             },
-        )
+        ).edgeStroke(shape = shape, stroke = edgeStroke)
     }
 
     // Use Miuix's complete texture-blur path for large, frequently invalidated
@@ -150,6 +151,5 @@ internal fun ledgerGlassOverlayModifier(
         // dependency update or a helper default change.
         noiseCoefficient = 0.0045f,
         colors = colors,
-        highlight = edgeHighlight,
-    )
+    ).edgeStroke(shape = shape, stroke = edgeStroke)
 }

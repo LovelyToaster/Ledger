@@ -3,8 +3,8 @@ package com.verdantgem.ledger.ui.components.miuix
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.unit.LayoutDirection
 import top.yukonga.miuix.kmp.blur.BackdropEffectScope
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.runtimeShaderEffect
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 /**
  * Miuix Example-style rounded glass refraction with a restrained chromatic rim.
@@ -20,7 +20,7 @@ internal fun BackdropEffectScope.ledgerGlassLens(
 
     padding = maxOf(padding, refractionAmount)
     val radii = roundedRectCornerRadii() ?: return
-    val scale = downscaleFactor.coerceAtLeast(1).toFloat()
+    val scale = downscaleFactor.coerceAtLeast(1f)
     val shaderKey = if (chromaticAberration > 0f) {
         "LedgerGlassLensDispersion"
     } else {

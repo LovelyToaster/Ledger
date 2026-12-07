@@ -55,12 +55,13 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixNavigationItem
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.shader.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import com.verdantgem.ledger.ui.AppTransitions
@@ -372,6 +373,8 @@ private fun BottomNavigationBar(
     backdrop: LayerBackdrop?,
     onNavigate: (String) -> Unit
 ) {
+    val homeIcon = remember { MiuixIcons.Symbol.HomeScreen.toImageVector() }
+    val infoIcon = remember { MiuixIcons.Symbol.Info.toImageVector() }
     LedgerMiuixNavigationBar(
         modifier = modifier,
         selectedIndex = when (currentRoute) {
@@ -383,7 +386,7 @@ private fun BottomNavigationBar(
         backdrop = backdrop,
     ) {
         LedgerMiuixNavigationItem(
-            icon = MiuixIcons.Home,
+            icon = homeIcon,
             label = "总览",
             selected = currentRoute == "dashboard",
             onClick = { onNavigate("dashboard") },
@@ -398,7 +401,7 @@ private fun BottomNavigationBar(
             onClick = { onNavigate("statistics") },
         )
         LedgerMiuixNavigationItem(
-            icon = MiuixIcons.Info,
+            icon = infoIcon,
             label = "关于",
             selected = currentRoute == "about",
             onClick = { onNavigate("about") },
