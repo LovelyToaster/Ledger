@@ -13,7 +13,7 @@
   - Gradle `9.3.1` / AGP `9.1.0`
   - Kotlin `2.5.0` / KSP `2.3.7` / Kotlinx Serialization `1.7.3`
   - Jetpack Compose BOM `2026.02.00` / Navigation Compose `2.7.7` / `navigationevent-compose` `1.0.2`
-  - Miuix `0.9.5-rc05`：`miuix-ui-android`、`miuix-icons-symbol-android`、`miuix-blur-android`、`miuix-material-android`
+  - Miuix `0.9.5-rc05`：`miuix-ui-android`、`miuix-icons-symbol-android`、`miuix-blur-android`、`miuix-material-android`、`miuix-glass-android`、`miuix-preference-android`
   - Hilt `2.60.1` / Room `2.7.0-beta01`（当前数据库版本 `version = 15`）/ Paging `3.3.5`
   - OkHttp `4.12.0` / Apache POI `5.2.5` / 高德定位 `com.amap.api:location:6.5.1`
 
@@ -42,18 +42,17 @@
 
 - **主主题**：`LedgerTheme`（`ui/theme/Theme.kt`）以 `MiuixTheme` 为主显示主题，提供 `LedgerUiTheme.colorScheme` 与 `MiuixTheme.colorScheme`/`textStyles`。
 - **为何不使用壁纸动态取色**：应用有意使用固定的浅/深色品牌与容器色板（`MiuixLightPalette` / `MiuixDarkPalette`），避免不同系统壁纸破坏收入/支出语义色与卡片对比度。
-- **Material 3 兼容层**：`MaterialTheme` 仅用于保留 `dimens`（`ui/theme/Dimens.kt`）、部分排版和少量遗留控件（如未完全迁移的 Material 图标/DatePicker 兼容）；新写或重构页面优先使用 Miuix 原生组件与 `LedgerUiTheme`/`MiuixTheme` token。
+- **Material 3 兼容层**：`MaterialTheme` 仅用于保留 `dimens`（`ui/theme/Dimens.kt`）以及少量缺少 Miuix 语义对应项的 Material Icons Extended 图标（如分类图标、柱状图、日历等）；排版样式已统一迁移至 `MiuixTheme.textStyles.*`，新写或重构页面优先使用 Miuix 原生组件与 `LedgerUiTheme`/`MiuixTheme` token。
 
 ### 2.2 Miuix 适配封装与 `0.9.5-rc05` API 契约
 
-- **稳定边界**：页面应优先通过 `ui/components/miuix/LedgerMiuixComponents.kt`（如 `LedgerMiuixScaffold`、`LedgerMiuixTopAppBar`、`LedgerMiuixNavigationBar`、`LedgerMiuixAlertDialog` 等）调用 Miuix，隔离上游实验性 API 变更。
+- **稳定边界**：页面通过 `ui/components/miuix/LedgerMiuixComponents.kt`（如 `LedgerMiuixScaffold`、`LedgerMiuixTopAppBar`、`LedgerMiuixDialog`、`LedgerMiuixAlertDialog`、`LedgerMiuixFloatingSheet`、`LedgerMiuixTabRowWithContour`、基于 `TextFieldState` 的 `LedgerMiuixTextField` 等）以及官方 `miuix-glass` / `miuix-preference` 原生组件（`GlassNavigationBar`、`GlassIconButton`、`ArrowPreference`、`SwitchPreference`、`RadioButtonPreference`、`NumberPicker`、`TabRowWithContour`）调用 Miuix，隔离上游实验性 API 变更。
 - **图标体系（`miuix-icons-symbol`）**：
   - 旧版 `miuix-icons`（`MiuixIcons.Home` / `icon.extended.*`）已在 Miuix `0.9.5-rc03` 移除。
-  - Miuix 内置图标统一使用 `MiuixIcons.Symbol.*`（按需单文件导入 `top.yukonga.miuix.kmp.icon.symbol.<Name>`），需要 `ImageVector` 时通过 `remember { MiuixIcons.Symbol.<Name>.toImageVector() }` 缓存；缺少对应业务语义的图标（如柱状图、通用操作）可保留项目已引入的 Material Icons Extended。
-- **Material / Blur / Shader API 边界**：
-  - `isRuntimeShaderSupported()`、`EdgeStrokes`、`GlassEdgeStrokes`、`Modifier.edgeStroke(...)` 均位于 `top.yukonga.miuix.kmp.material`（由 `miuix-material-android` 提供）。
-  - `Modifier.drawBackdrop` 与 `Modifier.textureBlur` 已移除 `highlight` 参数，边框高光统一通过链式调用 `.edgeStroke(shape = shape, stroke = ...)` 实现；`BackdropEffectScope.downscaleFactor` 类型为 `Float`。
-  - **统一玻璃管线**：悬浮底栏与 Miuix 弹层必须通过 `LedgerGlassOverlay.kt`（`ledgerFloatingBarGlassModifier` / `ledgerGlassOverlayModifier`）与 `LedgerGlassLens.kt`（自定义折射/色散 shader）渲染，并在 `backdrop == null`（即 `isRuntimeShaderSupported() == false`）时退回纯色表面；`LocalLedgerGlassBackdrop` 由外层/Scaffold 内容分支记录，PopupHost 本身不得被录入 backdrop，防止递归采样异常。
+  - Miuix 内置图标统一使用 `MiuixIcons.Symbol.*`（按需单文件导入 `top.yukonga.miuix.kmp.icon.symbol.<Name>`），常规场景通过 `rememberSymbolPainter(MiuixIcons.Symbol.<Name>)` 绘制，需要 `ImageVector` 时（如 `GlassNavigationItem`）通过 `remember { MiuixIcons.Symbol.<Name>.toImageVector() }` 缓存；缺少对应业务语义的图标保留 Material Icons Extended。
+- **Glass / Blur / Preference API 边界**：
+  - `isRuntimeShaderSupported()` 位于 `top.yukonga.miuix.kmp.material`（由 `miuix-material-android` 提供）；`LocalLedgerGlassBackdrop` 与 `LocalLedgerGlassControlsEnabled` 由根容器注入，单层 `rememberLayerBackdrop` 仅记录正文内容区域，PopupHost 本身不得被录入 backdrop，防止递归采样异常。
+  - **官方玻璃管线与弹层统一**：底栏使用 `miuix-glass-android` 的 `GlassNavigationBar`（内嵌 `GlassIconButton` 作为 `+` 记账尾随动作）；全应用所有弹层统一由 `LedgerMiuixDialog`（`OverlayDialog` + `DialogMotion.Glass` + `glassDialogSurface` + `GlassDialogDefaults.ScrimColor`）渲染；文本输入框统一基于 `TextFieldState`，由 `LedgerMiuixTextField` 根据 `LocalLedgerGlassControlsEnabled` 分发到 `GlassTextField` 或 `MiuixTextField`。早前的自定义 `LedgerGlassOverlay.kt`、`LedgerGlassLens.kt` 与 `SegmentedToggle.kt` 已移除。
 
 ### 2.3 返回键与 Navigation Event 协调
 

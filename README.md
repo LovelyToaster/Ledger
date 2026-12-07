@@ -51,7 +51,7 @@
 | 领域 | 选型与版本 | 用途说明 |
 |---|---|---|
 | 语言与编译 | Kotlin `2.5.0` / KSP `2.3.7` / AGP `9.1.0` | 主体开发语言与注解处理 |
-| UI 框架 | Jetpack Compose (BOM `2026.02.00`) + Miuix `0.9.5-rc05` | HyperOS 风格界面、可变形符号图标与 RuntimeShader 模糊 |
+| UI 框架 | Jetpack Compose (BOM `2026.02.00`) + Miuix `0.9.5-rc05` | HyperOS 风格界面、`miuix-glass` 玻璃拟态、`miuix-preference` 设置控件与 `MiuixIcons.Symbol` 符号图标 |
 | 架构与注入 | MVVM（`StateFlow` + Repository）+ Hilt `2.60.1` | 单向数据流与全局依赖注入 |
 | 本地持久化 | Room `2.7.0-beta01`（DB v15）+ Paging 3 (`3.3.5`) | 离线数据存储、软删除与账单分页加载 |
 | 网络与序列化 | OkHttp `4.12.0` + Kotlinx Serialization `1.7.3` | WebDAV 协议通信与同步批次/快照序列化 |
@@ -59,7 +59,7 @@
 
 ### 架构设计要点
 
-- **UI 适配隔离层**：页面不直接散落依赖上游实验性 Miuix API，而是优先通过 `app/src/main/java/com/verdantgem/ledger/ui/components/miuix/` 中的封装（如 `LedgerMiuixComponents.kt`、`LedgerGlassOverlay.kt`、`LedgerGlassLens.kt`）与主题（`ui/theme/Theme.kt`）接入，便于追踪 Miuix 版本演进。
+- **UI 适配隔离层**：页面不直接散落依赖上游实验性 Miuix API，而是优先通过 `app/src/main/java/com/verdantgem/ledger/ui/components/miuix/LedgerMiuixComponents.kt` 中的统一封装与官方 `miuix-glass` / `miuix-preference` 组件、主题（`ui/theme/Theme.kt`）接入，便于追踪 Miuix 版本演进。
 - **离线优先与无锁远程合并**：本地写入先落 Room 并记录 `sync_change_log`，同步时每台设备仅向自己的 `changes/{deviceId}/` 目录写入不可变批次文件，避免跨设备覆盖与分布式锁复杂度。
 - **主要目录结构**：
   - `app/src/main/java/com/verdantgem/ledger/data/`：Room 实体/DAO/数据库、WebDAV 同步与加密、高德定位、`XlsImporter` 与仓库层
