@@ -1,19 +1,17 @@
 package com.verdantgem.ledger.ui.components.miuix
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -22,13 +20,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -39,28 +33,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
@@ -68,9 +51,9 @@ import top.yukonga.miuix.kmp.basic.BasicComponent as MiuixBasicComponent
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator as MiuixCircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.FloatingActionButton as MiuixFloatingActionButton
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.basic.VerticalDivider as MiuixVerticalDivider
 import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixHorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator as MiuixLinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults as MiuixProgressIndicatorDefaults
@@ -79,7 +62,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Surface as MiuixSurface
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
-import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
 import top.yukonga.miuix.kmp.basic.TabRowDefaults as MiuixTabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour as MiuixTabRowWithContour
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
@@ -90,9 +72,19 @@ import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.glassDialogSurface
+import top.yukonga.miuix.kmp.layout.DialogMotion
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** The page backdrop shared by the navigation bar and Miuix overlay surfaces. */
+internal val LocalLedgerGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/** Marks controls drawn inside a glass overlay so their own chrome stays translucent. */
+internal val LocalLedgerGlassControlsEnabled = compositionLocalOf { false }
 
 /**
  * Ledger's stable UI boundary for Miuix. Screens use these wrappers so a future
@@ -118,10 +110,7 @@ fun LedgerMiuixScaffold(
         // page's colored pixels into those transparent rows and produce a
         // moving horizontal color band. Seed the capture with the scaffold's
         // opaque surface first, as required by Miuix's blur pipeline.
-        rememberLayerBackdrop {
-            drawRect(containerColor)
-            drawContent()
-        }
+        rememberLayerBackdrop(backgroundColor = containerColor)
     } else {
         null
     }
@@ -299,24 +288,86 @@ fun LedgerMiuixSurface(
     }
 }
 
+/**
+ * Unified dialog container delegating glass surface and motion to Miuix
+ * `OverlayDialog` + `glassDialogSurface`, with solid fallback when runtime
+ * shaders are unsupported.
+ */
 @Composable
-fun LedgerMiuixTabRow(
-    tabs: List<String>,
-    selectedTabIndex: Int,
-    onTabSelected: (Int) -> Unit,
+fun LedgerMiuixDialog(
+    show: Boolean,
+    onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String? = null,
+    summary: String? = null,
+    backgroundColor: Color = MiuixTheme.colorScheme.surface,
+    contentColor: Color = MiuixTheme.colorScheme.onSurface,
+    enableWindowDim: Boolean = true,
+    outsideMargin: DpSize = DpSize(
+        HyperOs4Tokens.Spacing.modalHorizontal,
+        HyperOs4Tokens.Spacing.modalHorizontal,
+    ),
+    insideMargin: DpSize = DpSize(20.dp, 20.dp),
+    defaultWindowInsetsPadding: Boolean = true,
+    renderInRootScaffold: Boolean = true,
+    maxWidth: Dp = 420.dp,
+    largeScreen: Boolean? = null,
+    cornerRadius: Dp = HyperOs4Tokens.Shape.dialog,
+    content: @Composable () -> Unit,
 ) {
-    MiuixTabRow(
-        tabs = tabs,
-        selectedTabIndex = selectedTabIndex,
-        onTabSelected = onTabSelected,
-        modifier = modifier,
-    )
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
+    val bridgedContent: @Composable () -> Unit = {
+        CompositionLocalProvider(
+            LocalContentColor provides contentColor,
+            LocalLedgerGlassControlsEnabled provides (glassBackdrop != null),
+            content = content,
+        )
+    }
+    if (glassBackdrop != null) {
+        OverlayDialog(
+            show = show,
+            modifier = modifier,
+            title = title,
+            summary = summary,
+            backgroundColor = Color.Transparent,
+            dimColor = GlassDialogDefaults.ScrimColor,
+            enableWindowDim = enableWindowDim,
+            onDismissRequest = onDismissRequest,
+            outsideMargin = outsideMargin,
+            insideMargin = insideMargin,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            renderInRootScaffold = renderInRootScaffold,
+            maxWidth = maxWidth,
+            largeScreen = largeScreen,
+            cornerRadius = cornerRadius,
+            motion = DialogMotion.Glass,
+            surface = glassDialogSurface(backdrop = glassBackdrop),
+            content = bridgedContent,
+        )
+    } else {
+        OverlayDialog(
+            show = show,
+            modifier = modifier,
+            title = title,
+            summary = summary,
+            backgroundColor = backgroundColor,
+            enableWindowDim = enableWindowDim,
+            onDismissRequest = onDismissRequest,
+            outsideMargin = outsideMargin,
+            insideMargin = insideMargin,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            renderInRootScaffold = renderInRootScaffold,
+            maxWidth = maxWidth,
+            largeScreen = largeScreen,
+            cornerRadius = cornerRadius,
+            content = bridgedContent,
+        )
+    }
 }
 
 /**
  * Miuix dialog adapter that keeps the existing AlertDialog call shape while
- * delegating dimming, insets and dialog transitions to Miuix OverlayDialog.
+ * delegating dimming, insets and dialog transitions to [LedgerMiuixDialog].
  */
 @Composable
 fun LedgerMiuixAlertDialog(
@@ -333,66 +384,59 @@ fun LedgerMiuixAlertDialog(
     contentColor: Color = MiuixTheme.colorScheme.onSurface,
     renderInRootScaffold: Boolean = true,
 ) {
-    val glassBackdrop = LocalLedgerGlassBackdrop.current
-    OverlayDialog(
+    @Suppress("UNUSED_VARIABLE")
+    val ignoredShape = shape
+    LedgerMiuixDialog(
         show = show,
-        modifier = modifier
-            .widthIn(max = 420.dp)
-            .then(ledgerGlassOverlayModifier(glassBackdrop, shape))
-            .clip(shape),
-        backgroundColor = if (glassBackdrop != null) Color.Transparent else containerColor,
-        enableWindowDim = true,
         onDismissRequest = onDismissRequest,
+        modifier = modifier.widthIn(max = 420.dp),
+        backgroundColor = containerColor,
+        contentColor = contentColor,
         outsideMargin = DpSize(
             HyperOs4Tokens.Spacing.modalHorizontal,
             HyperOs4Tokens.Spacing.modalHorizontal,
         ),
         insideMargin = DpSize(24.dp, 24.dp),
-        defaultWindowInsetsPadding = true,
         renderInRootScaffold = renderInRootScaffold,
+        maxWidth = 420.dp,
     ) {
-        CompositionLocalProvider(
-            LocalContentColor provides contentColor,
-            LocalLedgerGlassControlsEnabled provides true,
+        Column(
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (icon != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        icon()
-                    }
-                }
-                if (title != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                    ) {
-                        title()
-                    }
-                }
-                if (text != null) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        text()
-                    }
-                }
-                Spacer(modifier = Modifier.height(20.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
+            if (icon != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (dismissButton != null) {
-                        dismissButton()
-                    }
-                    confirmButton()
+                    icon()
                 }
+            }
+            if (title != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                ) {
+                    title()
+                }
+            }
+            if (text != null) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    text()
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (dismissButton != null) {
+                    dismissButton()
+                }
+                confirmButton()
             }
         }
     }
@@ -400,11 +444,6 @@ fun LedgerMiuixAlertDialog(
 
 /**
  * Full-rounded floating overlay used for transient editing flows.
- *
- * Miuix's OverlayBottomSheet intentionally owns a bottom-attached surface with
- * square bottom corners. The HyperOS4 reference used by Ledger is a detached
- * floating surface, so this wrapper keeps Miuix's overlay host, dimming,
- * predictive-back and transition while using OverlayDialog's all-corner shell.
  */
 @Composable
 fun LedgerMiuixFloatingSheet(
@@ -423,16 +462,12 @@ fun LedgerMiuixFloatingSheet(
     maxWidth: Dp = 640.dp,
     content: @Composable () -> Unit,
 ) {
-    val sheetShape = RoundedCornerShape(cornerRadius)
-    val glassBackdrop = LocalLedgerGlassBackdrop.current
-    OverlayDialog(
+    LedgerMiuixDialog(
         show = show,
-        modifier = modifier
-            .then(ledgerGlassOverlayModifier(glassBackdrop, sheetShape))
-            .clip(sheetShape),
-        backgroundColor = if (glassBackdrop != null) Color.Transparent else backgroundColor,
-        enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        backgroundColor = backgroundColor,
+        enableWindowDim = enableWindowDim,
         outsideMargin = outsideMargin,
         insideMargin = DpSize(0.dp, 0.dp),
         defaultWindowInsetsPadding = defaultWindowInsetsPadding,
@@ -440,13 +475,7 @@ fun LedgerMiuixFloatingSheet(
         maxWidth = maxWidth,
         largeScreen = false,
         cornerRadius = cornerRadius,
-        content = {
-            CompositionLocalProvider(
-                LocalLedgerGlassControlsEnabled provides true,
-            ) {
-                content()
-            }
-        },
+        content = content,
     )
 }
 
@@ -483,15 +512,23 @@ fun LedgerMiuixFloatingSheetHeader(
     }
 }
 
+/** Password masking transformation replacing characters with bullet glyphs. */
+object LedgerPasswordOutputTransformation : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        val len = length
+        if (len > 0) {
+            replace(0, len, "\u2022".repeat(len))
+        }
+    }
+}
+
 /**
- * Miuix text field with the small compatibility surface needed by Ledger's
- * existing forms. Labels and supporting text are kept as composable slots so
- * existing validation and password UI do not need to move into the ViewModel.
+ * State-based Miuix text field wrapper that automatically switches to
+ * [GlassTextField] inside glass dialogs/sheets.
  */
 @Composable
 fun LedgerMiuixTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     readOnly: Boolean = false,
@@ -499,22 +536,22 @@ fun LedgerMiuixTextField(
     placeholder: (@Composable () -> Unit)? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
-    prefix: (@Composable () -> Unit)? = null,
     supportingText: (@Composable () -> Unit)? = null,
     isError: Boolean = false,
     singleLine: Boolean = false,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    minLines: Int = 1,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    lineLimits: TextFieldLineLimits = if (singleLine) {
+        TextFieldLineLimits.SingleLine
+    } else {
+        TextFieldLineLimits.Default
+    },
+    inputTransformation: InputTransformation? = null,
+    outputTransformation: OutputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    onKeyboardAction: KeyboardActionHandler? = null,
+    textStyle: TextStyle = MiuixTheme.textStyles.main,
     shape: Shape? = null,
-    colors: Any? = null,
 ) {
     val fieldBackgroundColor = LedgerUiTheme.colorScheme.surfaceVariant
-    @Suppress("UNUSED_VARIABLE")
-    val ignoredCompatibilityParameters = maxLines to minLines to colors
     val fieldModifier = if (shape == null) {
         Modifier.fillMaxWidth()
     } else {
@@ -522,116 +559,58 @@ fun LedgerMiuixTextField(
             .fillMaxWidth()
             .clip(shape)
     }
+    val useGlass = LocalLedgerGlassControlsEnabled.current
     LedgerMiuixTextFieldLayout(
         modifier = modifier,
         label = label,
         supportingText = supportingText,
-        valueIsEmpty = value.isEmpty(),
+        valueIsEmpty = state.text.isEmpty(),
         placeholder = placeholder,
         content = {
-            MiuixTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = fieldModifier,
-                colors = MiuixTextFieldDefaults.textFieldColors(
-                    backgroundColor = fieldBackgroundColor,
-                    borderColor = if (isError) {
-                        MiuixTheme.colorScheme.error
-                    } else {
-                        MiuixTheme.colorScheme.primary
-                    },
-                    labelColor = if (isError) {
-                        MiuixTheme.colorScheme.error
-                    } else {
-                        MiuixTheme.colorScheme.onSecondaryContainer
-                    },
-                ),
-                enabled = enabled,
-                readOnly = readOnly,
-                singleLine = singleLine,
-                maxLines = maxLines,
-                minLines = minLines,
-                textStyle = textStyle,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-                leadingIcon = leadingIcon ?: prefix,
-                trailingIcon = trailingIcon,
-                visualTransformation = visualTransformation,
-            )
-        },
-    )
-}
-
-@Composable
-fun LedgerMiuixTextField(
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    readOnly: Boolean = false,
-    label: (@Composable () -> Unit)? = null,
-    placeholder: (@Composable () -> Unit)? = null,
-    leadingIcon: (@Composable () -> Unit)? = null,
-    trailingIcon: (@Composable () -> Unit)? = null,
-    prefix: (@Composable () -> Unit)? = null,
-    supportingText: (@Composable () -> Unit)? = null,
-    isError: Boolean = false,
-    singleLine: Boolean = false,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    minLines: Int = 1,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
-    shape: Shape? = null,
-    colors: Any? = null,
-) {
-    val fieldBackgroundColor = LedgerUiTheme.colorScheme.surfaceVariant
-    @Suppress("UNUSED_VARIABLE")
-    val ignoredCompatibilityParameters = maxLines to minLines to colors
-    val fieldModifier = if (shape == null) {
-        Modifier.fillMaxWidth()
-    } else {
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-    }
-    LedgerMiuixTextFieldLayout(
-        modifier = modifier,
-        label = label,
-        supportingText = supportingText,
-        valueIsEmpty = value.text.isEmpty(),
-        placeholder = placeholder,
-        content = {
-            MiuixTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = fieldModifier,
-                colors = MiuixTextFieldDefaults.textFieldColors(
-                    backgroundColor = fieldBackgroundColor,
-                    borderColor = if (isError) {
-                        MiuixTheme.colorScheme.error
-                    } else {
-                        MiuixTheme.colorScheme.primary
-                    },
-                    labelColor = if (isError) {
-                        MiuixTheme.colorScheme.error
-                    } else {
-                        MiuixTheme.colorScheme.onSecondaryContainer
-                    },
-                ),
-                enabled = enabled,
-                readOnly = readOnly,
-                singleLine = singleLine,
-                maxLines = maxLines,
-                minLines = minLines,
-                textStyle = textStyle,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-                leadingIcon = leadingIcon ?: prefix,
-                trailingIcon = trailingIcon,
-                visualTransformation = visualTransformation,
-            )
+            if (useGlass) {
+                GlassTextField(
+                    state = state,
+                    modifier = fieldModifier,
+                    enabled = enabled,
+                    readOnly = readOnly,
+                    inputTransformation = inputTransformation,
+                    textStyle = textStyle,
+                    keyboardOptions = keyboardOptions,
+                    onKeyboardAction = onKeyboardAction,
+                    lineLimits = lineLimits,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                    outputTransformation = outputTransformation,
+                )
+            } else {
+                MiuixTextField(
+                    state = state,
+                    modifier = fieldModifier,
+                    colors = MiuixTextFieldDefaults.textFieldColors(
+                        backgroundColor = fieldBackgroundColor,
+                        borderColor = if (isError) {
+                            MiuixTheme.colorScheme.error
+                        } else {
+                            MiuixTheme.colorScheme.primary
+                        },
+                        labelColor = if (isError) {
+                            MiuixTheme.colorScheme.error
+                        } else {
+                            MiuixTheme.colorScheme.onSecondaryContainer
+                        },
+                    ),
+                    enabled = enabled,
+                    readOnly = readOnly,
+                    inputTransformation = inputTransformation,
+                    textStyle = textStyle,
+                    keyboardOptions = keyboardOptions,
+                    onKeyboardAction = onKeyboardAction,
+                    lineLimits = lineLimits,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                    outputTransformation = outputTransformation,
+                )
+            }
         },
     )
 }
@@ -679,11 +658,7 @@ private fun LedgerMiuixTextFieldLayout(
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             ) {
                 CompositionLocalProvider(
-                    LocalContentColor provides if (valueIsEmpty) {
-                        MiuixTheme.colorScheme.onSurfaceSecondary
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceSecondary
-                    },
+                    LocalContentColor provides MiuixTheme.colorScheme.onSurfaceSecondary,
                 ) {
                     supportingText()
                 }
@@ -762,6 +737,32 @@ fun LedgerMiuixButton(
                 content()
             }
         },
+    )
+}
+
+@Composable
+fun LedgerMiuixTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+) {
+    MiuixTextButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        cornerRadius = 12.dp,
+        minWidth = 0.dp,
+        minHeight = 0.dp,
+        colors = MiuixButtonDefaults.textButtonColors(
+            color = Color.Transparent,
+            disabledColor = Color.Transparent,
+            textColor = MiuixTheme.colorScheme.primary,
+            disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
+        ),
+        insideMargin = contentPadding,
     )
 }
 
@@ -872,25 +873,6 @@ fun LedgerMiuixIconButton(
                 } else {
                     MiuixTheme.colorScheme.disabledOnSurface
                 },
-            ) {
-                content()
-            }
-        },
-    )
-}
-
-@Composable
-fun LedgerMiuixFloatingActionButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    MiuixFloatingActionButton(
-        onClick = onClick,
-        modifier = modifier,
-        content = {
-            CompositionLocalProvider(
-                LocalContentColor provides MiuixTheme.colorScheme.onPrimary,
             ) {
                 content()
             }
@@ -1015,23 +997,25 @@ fun LedgerMiuixTabRowWithContour(
 ) {
     if (tabs.isEmpty()) return
     val selectedIndex = selectedTabIndex.coerceIn(tabs.indices)
-    MiuixTabRowWithContour(
-        tabs = tabs,
-        selectedTabIndex = selectedIndex,
-        onTabSelected = { index -> if (index != selectedIndex) onTabSelected(index) },
-        modifier = modifier,
-        // Equal segments fit the caller's bounds instead of overflowing compact rows.
-        minWidth = 0.dp,
-        maxWidth = Dp.Infinity,
-        height = height,
-        cornerRadius = (height - 10.dp).coerceAtLeast(0.dp) / 2,
-        colors = MiuixTabRowDefaults.tabRowColors(
-            backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-            contentColor = MiuixTheme.colorScheme.onSurfaceSecondary,
-            selectedBackgroundColor = MiuixTheme.colorScheme.surfaceVariant,
-            selectedContentColor = MiuixTheme.colorScheme.onSurface,
-        ),
-    )
+    Box(modifier = modifier) {
+        MiuixTabRowWithContour(
+            tabs = tabs,
+            selectedTabIndex = selectedIndex,
+            onTabSelected = { index -> if (index != selectedIndex) onTabSelected(index) },
+            modifier = Modifier.fillMaxWidth(),
+            // Equal segments fit the caller's bounds instead of overflowing compact rows.
+            minWidth = 0.dp,
+            maxWidth = Dp.Infinity,
+            height = height,
+            cornerRadius = (height - 10.dp).coerceAtLeast(0.dp) / 2,
+            colors = MiuixTabRowDefaults.tabRowColors(
+                backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
+                contentColor = MiuixTheme.colorScheme.onSurfaceSecondary,
+                selectedBackgroundColor = MiuixTheme.colorScheme.surfaceVariant,
+                selectedContentColor = MiuixTheme.colorScheme.onSurface,
+            ),
+        )
+    }
 }
 
 @Composable
@@ -1102,152 +1086,9 @@ fun LedgerMiuixVerticalDivider(
     thickness: Dp = 1.dp,
     color: Color = MiuixTheme.colorScheme.dividerLine,
 ) {
-    Box(
-        modifier = modifier
-            .width(thickness)
-            .background(color),
+    MiuixVerticalDivider(
+        modifier = modifier,
+        thickness = thickness,
+        color = color,
     )
-}
-
-@Composable
-fun LedgerMiuixNavigationBar(
-    modifier: Modifier = Modifier,
-    selectedIndex: Int = 0,
-    itemCount: Int = 3,
-    backdrop: LayerBackdrop? = null,
-    color: Color = MiuixTheme.colorScheme.surface.copy(alpha = HyperOs4Tokens.Surface.floatingBarAlpha),
-    content: @Composable RowScope.() -> Unit,
-) {
-    // Miuix FloatingNavigationBar provides the right family of component but
-    // its stock geometry remains a generic toolbar. The reference has a single
-    // detached capsule with a four-corner selected capsule, so keep the
-    // Miuix Surface/theme/inset primitives and own only this product geometry.
-    val navigationBottomInset = maxOf(
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding(),
-    )
-    val barShape = RoundedCornerShape(HyperOs4Tokens.Shape.capsule)
-    // Keep the already-tuned floating-bar opacity independent from the more
-    // opaque popup surface. Popups sit above OverlayDialog's window dim;
-    // the navigation bar does not.
-    val glassModifier = ledgerFloatingBarGlassModifier(backdrop, barShape)
-    MiuixSurface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(
-                start = HyperOs4Tokens.Spacing.floatingBarHorizontal,
-                end = HyperOs4Tokens.Spacing.floatingBarHorizontal,
-                bottom = 26.dp + navigationBottomInset,
-            )
-            .height(56.dp)
-            .then(glassModifier),
-        color = if (backdrop != null) Color.Transparent else color,
-        contentColor = MiuixTheme.colorScheme.onSurface,
-        shape = barShape,
-        shadowElevation = if (backdrop != null) 0.dp else 6.dp,
-        border = BorderStroke(
-            1.dp,
-            MiuixTheme.colorScheme.outline.copy(alpha = HyperOs4Tokens.Surface.floatingBarBorderAlpha),
-        ),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(4.dp),
-        ) {
-            val safeItemCount = itemCount.coerceAtLeast(1)
-            val itemSpacing = 4.dp
-            val itemWidth = ((maxWidth - itemSpacing * (safeItemCount - 1)) / safeItemCount)
-                .coerceAtLeast(0.dp)
-            val targetIndex = selectedIndex.coerceIn(0, safeItemCount - 1)
-            val indicatorOffset by animateDpAsState(
-                targetValue = (itemWidth + itemSpacing) * targetIndex,
-                animationSpec = tween(HyperOs4Tokens.Motion.selectionDurationMillis),
-                label = "navigationSelectionOffset",
-            )
-            val selectionShape = RoundedCornerShape(HyperOs4Tokens.Shape.capsule)
-
-            // A single shared indicator travels between tabs. This preserves
-            // the Miuix surface/theme primitives while giving the bar the
-            // HyperOS-style horizontal selection transition.
-            MiuixSurface(
-                modifier = Modifier
-                    .width(itemWidth)
-                    .fillMaxHeight()
-                    .offset(x = indicatorOffset),
-                color = MiuixTheme.colorScheme.surfaceVariant.copy(
-                    alpha = if (backdrop != null) 0.56f else HyperOs4Tokens.Surface.selectedItemAlpha,
-                ),
-                shape = selectionShape,
-            ) {}
-
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-fun RowScope.LedgerMiuixNavigationItem(
-    selected: Boolean,
-    onClick: () -> Unit,
-    icon: ImageVector,
-    label: String,
-) {
-    val contentColor = MiuixTheme.colorScheme.onSurfaceContainer
-    val iconAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.45f,
-        animationSpec = tween(HyperOs4Tokens.Motion.selectionDurationMillis),
-        label = "navigationItemIconAlpha",
-    )
-    val labelAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.72f,
-        animationSpec = tween(HyperOs4Tokens.Motion.selectionDurationMillis),
-        label = "navigationItemLabelAlpha",
-    )
-    MiuixSurface(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            // Miuix Surface's default press indication briefly paints a gray
-            // layer over the whole item. The shared indicator below owns the
-            // selected transition, so the item uses a silent tab click path.
-            .clickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .semantics {
-                this.selected = selected
-                role = Role.Tab
-            },
-        color = Color.Transparent,
-        contentColor = contentColor,
-        shape = RoundedCornerShape(HyperOs4Tokens.Shape.capsule),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            MiuixIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor.copy(alpha = iconAlpha),
-                modifier = Modifier.size(28.dp),
-            )
-            MiuixText(
-                text = label,
-                color = contentColor.copy(alpha = labelAlpha),
-                fontSize = 12.sp,
-                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-            )
-        }
-    }
 }

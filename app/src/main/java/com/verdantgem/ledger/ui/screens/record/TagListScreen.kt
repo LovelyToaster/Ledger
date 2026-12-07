@@ -1,24 +1,13 @@
 package com.verdantgem.ledger.ui.screens.record
-import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.MaterialTheme
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +15,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 统一标签项数据模型
@@ -42,14 +45,6 @@ data class TagItem(
 /**
  * 统一的标签管理界面
  * 用于提示词管理和关联品牌管理两个场景
- *
- * @param title 页面标题
- * @param subtitle 底部说明文字
- * @param placeholder 输入框占位提示
- * @param items 当前标签列表
- * @param onAdd 添加回调（返回输入的文字）
- * @param onDelete 删除回调
- * @param onBack 返回回调
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -60,9 +55,10 @@ fun TagListScreen(
     items: List<TagItem>,
     onAdd: (String) -> Unit,
     onDelete: (TagItem) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
 ) {
-    var inputText by remember { mutableStateOf("") }
+    val inputState = rememberTextFieldState("")
+    val inputText = inputState.text.toString()
     val isDuplicate = title == "关联品牌" && inputText.isNotBlank() &&
         items.any { it.label.equals(inputText.trim(), ignoreCase = true) }
 
@@ -74,49 +70,54 @@ fun TagListScreen(
                 titleText = title,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = "返回",
+                        )
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize()
+                .fillMaxSize(),
         ) {
             // 顶部输入区
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OutlinedTextField(
-                        value = inputText,
-                        onValueChange = { inputText = it },
+                        state = inputState,
                         placeholder = { Text(placeholder) },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
-                        isError = isDuplicate
+                        isError = isDuplicate,
                     )
                     IconButton(
                         onClick = {
-                            val text = inputText.trim()
+                            val text = inputState.text.toString().trim()
                             if (text.isNotEmpty() && !isDuplicate) {
                                 onAdd(text)
-                                inputText = ""
+                                inputState.clearText()
                             }
                         },
                         modifier = Modifier.size(56.dp),
-                        enabled = inputText.isNotBlank() && !isDuplicate
+                        enabled = inputText.isNotBlank() && !isDuplicate,
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "添加")
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                            contentDescription = "添加",
+                        )
                     }
                 }
                 if (isDuplicate) {
@@ -124,24 +125,23 @@ fun TagListScreen(
                         "该品牌已存在",
                         color = LedgerUiTheme.colorScheme.error,
                         fontSize = 12.sp,
-                        modifier = Modifier.padding(start = 16.dp, top = 4.dp)
+                        modifier = Modifier.padding(start = 16.dp, top = 4.dp),
                     )
                 }
             }
 
             // 标签列表
             if (items.isEmpty()) {
-                // 空状态
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(32.dp),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "暂无数据",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = LedgerUiTheme.colorScheme.outline
+                        style = MiuixTheme.textStyles.main,
+                        color = LedgerUiTheme.colorScheme.outline,
                     )
                 }
             } else {
@@ -149,12 +149,12 @@ fun TagListScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 16.dp),
                 ) {
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items.forEach { item ->
                             Surface(
@@ -172,11 +172,12 @@ fun TagListScreen(
                                                 .size(8.dp)
                                                 .clip(CircleShape)
                                                 .background(
-                                                    if (item.subtitle == "预置")
+                                                    if (item.subtitle == "预置") {
                                                         LedgerUiTheme.ledgerColors.newItem
-                                                    else
+                                                    } else {
                                                         LedgerUiTheme.ledgerColors.income
-                                                )
+                                                    },
+                                                ),
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                     }
@@ -186,7 +187,7 @@ fun TagListScreen(
                                         modifier = Modifier.size(24.dp),
                                     ) {
                                         Icon(
-                                            Icons.Default.Close,
+                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                                             contentDescription = "删除 ${item.label}",
                                             modifier = Modifier.size(16.dp),
                                         )
@@ -204,13 +205,13 @@ fun TagListScreen(
             // 底部说明
             Surface(
                 color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
             ) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MiuixTheme.textStyles.body2,
                     color = LedgerUiTheme.colorScheme.outline,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
         }

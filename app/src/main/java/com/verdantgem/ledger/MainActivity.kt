@@ -50,17 +50,24 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.verdantgem.ledger.ui.theme.LedgerTheme
 import com.verdantgem.ledger.ui.theme.ThemeMode
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixNavigationBar
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixNavigationItem
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBarDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -92,6 +99,7 @@ class MainActivity : ComponentActivity() {
                 val selectedBottomRoute = remember { mutableStateOf("dashboard") }
                 val pendingBottomRoute = remember { mutableStateOf<String?>(null) }
                 val isQuickRecordOpen = remember { mutableStateOf(false) }
+                val pendingQuickRecordOpen = remember { mutableStateOf(false) }
                 val isStatisticsDatePickerOpen = remember { mutableStateOf(false) }
                 val density = LocalDensity.current
                 val showBottomBar = currentRoute in listOf("dashboard", "statistics", "about") &&
@@ -122,10 +130,7 @@ class MainActivity : ComponentActivity() {
                         )
                         val blurSupported = isRuntimeShaderSupported()
                         val backdropColor = LedgerUiTheme.colorScheme.background
-                        val backdrop = rememberLayerBackdrop {
-                            drawRect(backdropColor)
-                            drawContent()
-                        }
+                        val backdrop = rememberLayerBackdrop(backgroundColor = backdropColor)
                         CompositionLocalProvider(
                             LocalLedgerGlassBackdrop provides if (blurSupported) backdrop else null,
                         ) {
@@ -149,7 +154,9 @@ class MainActivity : ComponentActivity() {
                                 onNavigateToRecordDetail = { recordId -> navController.navigate("record_detail/$recordId") },
                                 onNavigateToBudget = { navController.navigate("budget_edit") },
                                 innerPadding = bottomBarPadding,
-                                onQuickRecordSheetChange = { isQuickRecordOpen.value = it }
+                                onQuickRecordSheetChange = { isQuickRecordOpen.value = it },
+                                pendingQuickRecordOpen = pendingQuickRecordOpen.value,
+                                onQuickRecordOpenConsumed = { pendingQuickRecordOpen.value = false },
                             ) 
                             }
                         composable(
@@ -354,7 +361,19 @@ class MainActivity : ComponentActivity() {
                                                 restoreState = true
                                             }
                                         }
-                                    }
+                                    },
+                                    onQuickRecordClick = {
+                                        pendingQuickRecordOpen.value = true
+                                        if (selectedBottomRoute.value != "dashboard") {
+                                            selectedBottomRoute.value = "dashboard"
+                                            pendingBottomRoute.value = "dashboard"
+                                            navController.navigate("dashboard") {
+                                                popUpTo("dashboard") { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -371,40 +390,48 @@ private fun BottomNavigationBar(
     modifier: Modifier = Modifier,
     currentRoute: String?,
     backdrop: LayerBackdrop?,
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit,
+    onQuickRecordClick: () -> Unit,
 ) {
     val homeIcon = remember { MiuixIcons.Symbol.HomeScreen.toImageVector() }
     val infoIcon = remember { MiuixIcons.Symbol.Info.toImageVector() }
-    LedgerMiuixNavigationBar(
-        modifier = modifier,
-        selectedIndex = when (currentRoute) {
-            "statistics" -> 1
-            "about" -> 2
-            else -> 0
-        },
-        itemCount = 3,
-        backdrop = backdrop,
-    ) {
-        LedgerMiuixNavigationItem(
-            icon = homeIcon,
-            label = "总览",
-            selected = currentRoute == "dashboard",
-            onClick = { onNavigate("dashboard") },
-        )
-        LedgerMiuixNavigationItem(
+    val items = remember(homeIcon, infoIcon) {
+        listOf(
+            GlassNavigationItem(icon = homeIcon, label = "总览"),
             // Miuix's extended set has list/report glyphs but no chart glyph;
             // the project already includes Material's extended icon set, so use
             // its semantic bar-chart icon instead of a misleading list icon.
-            icon = Icons.Filled.BarChart,
-            label = "统计",
-            selected = currentRoute == "statistics",
-            onClick = { onNavigate("statistics") },
-        )
-        LedgerMiuixNavigationItem(
-            icon = infoIcon,
-            label = "关于",
-            selected = currentRoute == "about",
-            onClick = { onNavigate("about") },
+            GlassNavigationItem(icon = Icons.Filled.BarChart, label = "统计"),
+            GlassNavigationItem(icon = infoIcon, label = "关于"),
         )
     }
+    val routes = remember { listOf("dashboard", "statistics", "about") }
+    val selectedIndex = when (currentRoute) {
+        "statistics" -> 1
+        "about" -> 2
+        else -> 0
+    }
+    GlassNavigationBar(
+        items = items,
+        selectedIndex = selectedIndex,
+        onSelect = { index -> routes.getOrNull(index)?.let(onNavigate) },
+        backdrop = backdrop,
+        modifier = modifier.padding(
+            horizontal = FloatingNavigationBarDefaults.HorizontalOutSidePadding,
+        ),
+        trailingAction = {
+            GlassIconButton(
+                onClick = onQuickRecordClick,
+                inheritTopBarMaterial = false,
+                backdrop = backdrop,
+                size = GlassNavigationBarDefaults.Height,
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                    contentDescription = "记账",
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+        },
+    )
 }

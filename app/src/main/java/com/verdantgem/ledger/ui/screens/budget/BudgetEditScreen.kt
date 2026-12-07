@@ -1,25 +1,13 @@
 package com.verdantgem.ledger.ui.screens.budget
-import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as MiuixCard
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixOutlinedButton as OutlinedButton
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -28,25 +16,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.MaterialTheme
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,14 +44,35 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.verdantgem.ledger.data.model.Budget
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.ui.components.CategoryIcon
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as MiuixCard
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixOutlinedButton as OutlinedButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 import com.verdantgem.ledger.ui.theme.dimens
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
 private data class BudgetEditorTarget(
     val category: Category?,
-    val budget: Budget?
+    val budget: Budget?,
 )
 
 private fun formatMoney(value: Double): String =
@@ -74,7 +81,7 @@ private fun formatMoney(value: Double): String =
 @Composable
 fun BudgetEditScreen(
     onBack: () -> Unit,
-    viewModel: BudgetEditViewModel = hiltViewModel()
+    viewModel: BudgetEditViewModel = hiltViewModel(),
 ) {
     val budgets by viewModel.budgets.collectAsState()
     val categories by viewModel.expenseParentCategories.collectAsState()
@@ -108,54 +115,57 @@ fun BudgetEditScreen(
                 titleText = "预算管理",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = "返回",
+                        )
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         Box(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize()
+                .fillMaxSize(),
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                contentPadding = PaddingValues(
                     horizontal = d.spacingMd,
-                    vertical = d.spacingMd
+                    vertical = d.spacingMd,
                 ),
-                verticalArrangement = Arrangement.spacedBy(d.spacingMd)
+                verticalArrangement = Arrangement.spacedBy(d.spacingMd),
             ) {
                 item(key = "overall_header") {
                     Text(
                         text = "总预算",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        style = MiuixTheme.textStyles.title4,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
                 item(key = "overall_card") {
                     OverallBudgetCard(
                         budget = overallBudget,
                         spent = monthlyExpense,
-                        onEdit = { editorTarget = BudgetEditorTarget(null, overallBudget) }
+                        onEdit = { editorTarget = BudgetEditorTarget(null, overallBudget) },
                     )
                 }
                 item(key = "category_header") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
                             text = "分类预算",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            style = MiuixTheme.textStyles.title4,
+                            fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = "按一级支出分类",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LedgerUiTheme.colorScheme.outline
+                            style = MiuixTheme.textStyles.body2,
+                            color = LedgerUiTheme.colorScheme.outline,
                         )
                     }
                 }
@@ -173,16 +183,19 @@ fun BudgetEditScreen(
                             onEdit = {
                                 editorTarget = BudgetEditorTarget(category, budget)
                             },
-                            onDelete = { deleteTarget = budget }
+                            onDelete = { deleteTarget = budget },
                         )
                     }
                     item(key = "category_add") {
                         OutlinedButton(
                             onClick = { pickerOpen = true },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(d.radiusMd)
+                            shape = RoundedCornerShape(d.radiusMd),
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                                contentDescription = null,
+                            )
                             Spacer(modifier = Modifier.width(d.spacingSm))
                             Text("添加分类预算")
                         }
@@ -199,7 +212,7 @@ fun BudgetEditScreen(
                 onSelect = { category ->
                     pickerOpen = false
                     editorTarget = BudgetEditorTarget(category, null)
-                }
+                },
             )
 
             BudgetAmountDialog(
@@ -216,7 +229,7 @@ fun BudgetEditScreen(
                         }
                         editorTarget = null
                     }
-                }
+                },
             )
 
             AlertDialog(
@@ -231,12 +244,12 @@ fun BudgetEditScreen(
                                 deleteTarget?.let { budget -> viewModel.clearBudget(budget).join() }
                                 deleteTarget = null
                             }
-                        }
+                        },
                     ) { Text("删除", color = LedgerUiTheme.colorScheme.error) }
                 },
                 dismissButton = {
                     TextButton(onClick = { deleteTarget = null }) { Text("取消") }
-                }
+                },
             )
         }
     }
@@ -246,7 +259,7 @@ fun BudgetEditScreen(
 private fun OverallBudgetCard(
     budget: Budget?,
     spent: Double,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
 ) {
     val d = MaterialTheme.dimens
     val amount = budget?.monthlyAmount ?: 0.0
@@ -259,30 +272,41 @@ private fun OverallBudgetCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary)
+                    Icon(
+                        Icons.Filled.AccountBalanceWallet,
+                        contentDescription = null,
+                        tint = LedgerUiTheme.colorScheme.primary,
+                    )
                     Spacer(modifier = Modifier.width(d.spacingSm))
                     Text("全部支出", fontWeight = FontWeight.SemiBold)
                 }
                 IconButton(onClick = onEdit) {
                     Icon(
-                        Icons.Filled.Edit,
-                        contentDescription = if (budget == null) "设置总预算" else "编辑总预算"
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
+                        contentDescription = if (budget == null) "设置总预算" else "编辑总预算",
                     )
                 }
             }
             if (budget == null) {
                 Text("尚未设置总预算", color = LedgerUiTheme.colorScheme.outline)
             } else {
-                Text("¥${formatMoney(budget.monthlyAmount)} / 月", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "¥${formatMoney(budget.monthlyAmount)} / 月",
+                    style = MiuixTheme.textStyles.title3,
+                    fontWeight = FontWeight.Bold,
+                )
                 Spacer(modifier = Modifier.height(d.spacingSm))
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(4.dp)),
                     color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.primary,
-                    trackColor = LedgerUiTheme.colorScheme.surfaceVariant
+                    trackColor = LedgerUiTheme.colorScheme.surfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(d.spacingSm))
                 Text(
@@ -291,8 +315,8 @@ private fun OverallBudgetCard(
                     } else {
                         "本月已支出 ¥${formatMoney(spent)} · 超支 ¥${formatMoney(spent - amount)}"
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.outline
+                    style = MiuixTheme.textStyles.body2,
+                    color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.outline,
                 )
             }
         }
@@ -307,15 +331,20 @@ private fun EmptyCategoryBudgetCard(onAdd: () -> Unit) {
         cornerRadius = d.radiusLg,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(d.spacingLg),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(d.spacingLg),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(Icons.Filled.Category, contentDescription = null, tint = LedgerUiTheme.colorScheme.outline)
             Spacer(modifier = Modifier.height(d.spacingSm))
             Text("还没有分类预算", color = LedgerUiTheme.colorScheme.outline)
             Spacer(modifier = Modifier.height(d.spacingSm))
             Button(onClick = onAdd, shape = RoundedCornerShape(d.radiusMd)) {
-                Icon(Icons.Filled.Add, contentDescription = null)
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                    contentDescription = null,
+                )
                 Spacer(modifier = Modifier.width(d.spacingSm))
                 Text("添加分类预算")
             }
@@ -329,7 +358,7 @@ private fun CategoryBudgetManagementCard(
     category: Category?,
     spent: Double,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
 ) {
     val d = MaterialTheme.dimens
     val amount = budget.monthlyAmount
@@ -344,26 +373,40 @@ private fun CategoryBudgetManagementCard(
                 CategoryIcon(
                     icon = category?.icon ?: "default_icon",
                     name = categoryName,
-                    size = 40.dp
+                    size = 40.dp,
                 )
                 Spacer(modifier = Modifier.width(d.spacingSm))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(categoryName, fontWeight = FontWeight.SemiBold)
-                    Text("¥${formatMoney(amount)} / 月", style = MaterialTheme.typography.bodySmall, color = LedgerUiTheme.colorScheme.outline)
+                    Text(
+                        "¥${formatMoney(amount)} / 月",
+                        style = MiuixTheme.textStyles.body2,
+                        color = LedgerUiTheme.colorScheme.outline,
+                    )
                 }
                 IconButton(onClick = onEdit) {
-                    Icon(Icons.Filled.Edit, contentDescription = "编辑 $categoryName")
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
+                        contentDescription = "编辑 $categoryName",
+                    )
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = "删除 $categoryName", tint = LedgerUiTheme.colorScheme.error)
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                        contentDescription = "删除 $categoryName",
+                        tint = LedgerUiTheme.colorScheme.error,
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(d.spacingSm))
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(4.dp)),
                 color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.primary,
-                trackColor = LedgerUiTheme.colorScheme.surfaceVariant
+                trackColor = LedgerUiTheme.colorScheme.surfaceVariant,
             )
             Spacer(modifier = Modifier.height(d.spacingXs))
             Text(
@@ -372,8 +415,8 @@ private fun CategoryBudgetManagementCard(
                 } else {
                     "已用 ${formatMoney(spent)} · 超支 ${formatMoney(spent - amount)}"
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.outline
+                style = MiuixTheme.textStyles.body2,
+                color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.outline,
             )
         }
     }
@@ -384,7 +427,7 @@ private fun CategoryBudgetPickerDialog(
     show: Boolean,
     categories: List<Category>,
     onDismiss: () -> Unit,
-    onSelect: (Category) -> Unit
+    onSelect: (Category) -> Unit,
 ) {
     val d = MaterialTheme.dimens
 
@@ -427,7 +470,7 @@ private fun CategoryBudgetPickerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }
 
@@ -436,12 +479,17 @@ private fun BudgetAmountDialog(
     show: Boolean,
     target: BudgetEditorTarget,
     onDismiss: () -> Unit,
-    onSave: (Double) -> Unit
+    onSave: (Double) -> Unit,
 ) {
-    var inputAmount by remember(target) {
-        mutableStateOf(target.budget?.monthlyAmount?.let(::formatMoney) ?: "")
+    val initialText = target.budget?.monthlyAmount?.let(::formatMoney) ?: ""
+    val amountState = rememberTextFieldState(initialText)
+    LaunchedEffect(target) {
+        amountState.setTextAndPlaceCursorAtEnd(initialText)
     }
     var error by remember(target) { mutableStateOf<String?>(null) }
+    LaunchedEffect(amountState.text) {
+        if (error != null) error = null
+    }
     val title = target.category?.name ?: "总预算"
     val d = MaterialTheme.dimens
 
@@ -451,16 +499,10 @@ private fun BudgetAmountDialog(
         title = { Text(if (target.budget == null) "设置$title" else "编辑$title") },
         text = {
             OutlinedTextField(
-                value = inputAmount,
-                onValueChange = {
-                    if (it.isEmpty() || it.matches(Regex("^\\d*\\.?\\d{0,2}$"))) {
-                        inputAmount = it
-                        error = null
-                    }
-                },
+                state = amountState,
                 modifier = Modifier.padding(horizontal = d.spacingXs),
                 label = { Text("月预算金额") },
-                prefix = {
+                leadingIcon = {
                     Text(
                         "¥",
                         modifier = Modifier.padding(
@@ -469,24 +511,30 @@ private fun BudgetAmountDialog(
                         ),
                     )
                 },
+                inputTransformation = InputTransformation {
+                    val candidate = asCharSequence().toString()
+                    if (candidate.isNotEmpty() && !candidate.matches(Regex("^\\d*\\.?\\d{0,2}$"))) {
+                        revertAllChanges()
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 isError = error != null,
-                supportingText = error?.let { message -> { Text(message) } }
+                supportingText = error?.let { message -> { Text(message) } },
             )
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    val amount = inputAmount.toDoubleOrNull()
+                    val amount = amountState.text.toString().toDoubleOrNull()
                     if (amount == null || amount <= 0) {
                         error = "请输入大于 0 的预算金额"
                     } else {
                         onSave(amount)
                     }
-                }
+                },
             ) { Text("保存") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }

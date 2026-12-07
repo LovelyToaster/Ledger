@@ -93,7 +93,7 @@ fun NoteSuggestionPanel(
                     Spacer(modifier = Modifier.size(8.dp))
                     Text(
                         text = "历史备注",
-                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                        style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceSecondary
                     )
                 }
@@ -120,7 +120,7 @@ fun NoteSuggestionPanel(
                                     modifier = Modifier.fillMaxWidth(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
+                                    style = MiuixTheme.textStyles.body1
                                 )
                             }
                         }

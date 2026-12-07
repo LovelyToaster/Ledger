@@ -1,43 +1,26 @@
 package com.verdantgem.ledger.ui.screens.record
-import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material3.MaterialTheme
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.data.model.Record
 import com.verdantgem.ledger.data.repository.LedgerRepository
@@ -45,18 +28,34 @@ import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.DateTimePickerDialog
 import com.verdantgem.ledger.ui.components.QuickCategoryPicker
 import com.verdantgem.ledger.ui.components.formatDateTime
-import com.verdantgem.ledger.ui.theme.dimens
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.util.*
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Location
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import javax.inject.Inject
 
 @HiltViewModel
 class RecordDetailViewModel @Inject constructor(
-    private val repository: LedgerRepository
+    private val repository: LedgerRepository,
 ) : ViewModel() {
     private val _record = MutableStateFlow<Record?>(null)
     val record: StateFlow<Record?> = _record
@@ -135,7 +134,7 @@ class RecordDetailViewModel @Inject constructor(
 fun RecordDetailScreen(
     recordId: Long,
     onBack: () -> Unit,
-    viewModel: RecordDetailViewModel = hiltViewModel()
+    viewModel: RecordDetailViewModel = hiltViewModel(),
 ) {
     val record by viewModel.record.collectAsState()
     val allCategories by viewModel.allCategories.collectAsState()
@@ -143,7 +142,6 @@ fun RecordDetailScreen(
     val showNoteEditDialog by viewModel.showNoteEditDialog.collectAsState()
     val showCategoryPicker by viewModel.showCategoryPicker.collectAsState()
     val showAmountEditDialog by viewModel.showAmountEditDialog.collectAsState()
-    val d = MaterialTheme.dimens
 
     LaunchedEffect(recordId) {
         viewModel.loadRecord(recordId)
@@ -158,18 +156,21 @@ fun RecordDetailScreen(
                 titleText = "账单详情",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = "返回",
+                        )
                     }
-                }
+                },
             )
-        }
+        },
     ) { padding ->
         if (currentRecord != null) {
             Column(
                 modifier = Modifier
                     .padding(padding)
                     .fillMaxSize()
-                    .padding(16.dp)
+                    .padding(16.dp),
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -179,33 +180,41 @@ fun RecordDetailScreen(
                         // 类别
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             val cat = allCategories.find { it.name == currentRecord.categoryName }
-                            val displayName = if (cat?.parentName != null) "${cat.parentName}-${cat.name}" else currentRecord.categoryName
+                            val displayName = if (cat?.parentName != null) {
+                                "${cat.parentName}-${cat.name}"
+                            } else {
+                                currentRecord.categoryName
+                            }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             ) {
                                 CategoryIcon(
                                     icon = cat?.icon ?: "default_icon",
                                     name = cat?.name ?: currentRecord.categoryName,
-                                    size = 40.dp
+                                    size = 40.dp,
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
-                                    Text(text = "类别", style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
+                                    Text(
+                                        text = "类别",
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = LedgerUiTheme.colorScheme.outline,
+                                    )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = displayName,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium
+                                        style = MiuixTheme.textStyles.main,
+                                        fontWeight = FontWeight.Medium,
                                     )
                                 }
                             }
                             DetailEditAction(
                                 onClick = { viewModel.showCategoryPickerDialog() },
-                                contentDescription = "修改类别"
+                                contentDescription = "修改类别",
                             )
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 0.5.dp)
@@ -214,18 +223,18 @@ fun RecordDetailScreen(
                         val isIncome = allCategories.find { it.name == currentRecord.categoryName }?.isIncome == true
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             DetailItem(
                                 icon = Icons.Default.ShoppingCart,
                                 label = "金额",
                                 value = "${if (isIncome) "+ " else "- "}\uFFE5${String.format("%.2f", currentRecord.amount)}",
                                 valueColor = if (isIncome) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.error,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                             DetailEditAction(
                                 onClick = { viewModel.showAmountEditDialog() },
-                                contentDescription = "修改金额"
+                                contentDescription = "修改金额",
                             )
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 0.5.dp)
@@ -233,17 +242,17 @@ fun RecordDetailScreen(
                         // 账单时间
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             DetailItem(
                                 icon = Icons.Default.CalendarToday,
                                 label = "账单时间",
                                 value = formatDateTime(currentRecord.date),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                             DetailEditAction(
                                 onClick = { viewModel.showDatePickerDialog() },
-                                contentDescription = "修改账单时间"
+                                contentDescription = "修改账单时间",
                             )
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 0.5.dp)
@@ -251,28 +260,28 @@ fun RecordDetailScreen(
                             icon = Icons.Default.CalendarToday,
                             label = "记录时间",
                             value = formatDateTime(currentRecord.createdAt),
-                            iconTint = LedgerUiTheme.colorScheme.outline
+                            iconTint = LedgerUiTheme.colorScheme.outline,
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 0.5.dp)
                         DetailItem(
-                            icon = Icons.Default.LocationOn,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Location),
                             label = "记录地点",
-                            value = currentRecord.address.ifEmpty { "暂无位置数据" }
+                            value = currentRecord.address.ifEmpty { "暂无位置数据" },
                         )
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), thickness = 0.5.dp)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             DetailItem(
-                                icon = Icons.AutoMirrored.Filled.Notes,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Notes),
                                 label = "备注",
                                 value = currentRecord.note.ifEmpty { "无备注" },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                             DetailEditAction(
                                 onClick = { viewModel.showNoteEditDialog() },
-                                contentDescription = "修改备注"
+                                contentDescription = "修改备注",
                             )
                         }
                     }
@@ -288,12 +297,15 @@ fun RecordDetailScreen(
                 show = showDatePicker,
                 initialDate = currentRecord.date,
                 onConfirm = { viewModel.updateBillDate(it) },
-                onDismiss = { viewModel.dismissDatePicker() }
+                onDismiss = { viewModel.dismissDatePicker() },
             )
         }
 
-        var noteText by remember(currentRecord?.id, currentRecord?.note) {
-            mutableStateOf(currentRecord?.note.orEmpty())
+        val noteState = rememberTextFieldState(currentRecord?.note.orEmpty())
+        LaunchedEffect(showNoteEditDialog, currentRecord?.id, currentRecord?.note) {
+            if (showNoteEditDialog) {
+                noteState.setTextAndPlaceCursorAtEnd(currentRecord?.note.orEmpty())
+            }
         }
         AlertDialog(
             show = showNoteEditDialog && currentRecord != null,
@@ -301,15 +313,14 @@ fun RecordDetailScreen(
             title = { Text("编辑备注") },
             text = {
                 OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { noteText = it },
+                    state = noteState,
                     label = { Text("备注") },
                     modifier = Modifier.fillMaxWidth(),
-                    maxLines = 4
+                    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
                 )
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.updateNote(noteText) }) {
+                TextButton(onClick = { viewModel.updateNote(noteState.text.toString()) }) {
                     Text("保存")
                 }
             },
@@ -317,14 +328,11 @@ fun RecordDetailScreen(
                 TextButton(onClick = { viewModel.dismissNoteEditDialog() }) {
                     Text("取消")
                 }
-            }
+            },
         )
 
         if (currentRecord != null) {
             val currentCat = allCategories.find { it.name == currentRecord.categoryName }
-            BackHandler(enabled = showCategoryPicker) {
-                viewModel.dismissCategoryPickerDialog()
-            }
             LedgerMiuixFloatingSheet(
                 show = showCategoryPicker,
                 backgroundColor = LedgerUiTheme.colorScheme.surface,
@@ -351,38 +359,37 @@ fun RecordDetailScreen(
             }
         }
 
-        var amountText by remember(currentRecord?.id, currentRecord?.amount) {
-            mutableStateOf(currentRecord?.amount?.toString().orEmpty())
+        val amountState = rememberTextFieldState(currentRecord?.amount?.toString().orEmpty())
+        LaunchedEffect(showAmountEditDialog, currentRecord?.id, currentRecord?.amount) {
+            if (showAmountEditDialog) {
+                amountState.setTextAndPlaceCursorAtEnd(currentRecord?.amount?.toString().orEmpty())
+            }
         }
-        var amountError by remember { mutableStateOf(false) }
+        val parsedAmount = amountState.text.toString().toDoubleOrNull()
+        val amountError = amountState.text.isNotEmpty() && (parsedAmount == null || parsedAmount <= 0)
         AlertDialog(
             show = showAmountEditDialog && currentRecord != null,
             onDismissRequest = { viewModel.dismissAmountEditDialog() },
             title = { Text("编辑金额") },
             text = {
                 OutlinedTextField(
-                    value = amountText,
-                    onValueChange = {
-                        amountText = it
-                        amountError = it.toDoubleOrNull() == null || (it.toDoubleOrNull() ?: 0.0) <= 0
-                    },
+                    state = amountState,
                     label = { Text("金额") },
                     supportingText = { if (amountError) Text("请输入有效的正数金额") },
                     isError = amountError,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val newAmount = amountText.toDoubleOrNull()
-                        if (newAmount != null && newAmount > 0) {
-                            viewModel.updateAmount(newAmount)
+                        if (parsedAmount != null && parsedAmount > 0) {
+                            viewModel.updateAmount(parsedAmount)
                         }
                     },
-                    enabled = !amountError && amountText.toDoubleOrNull() != null && (amountText.toDoubleOrNull() ?: 0.0) > 0
+                    enabled = parsedAmount != null && parsedAmount > 0,
                 ) {
                     Text("保存")
                 }
@@ -391,7 +398,7 @@ fun RecordDetailScreen(
                 TextButton(onClick = { viewModel.dismissAmountEditDialog() }) {
                     Text("取消")
                 }
-            }
+            },
         )
     }
 }
@@ -410,7 +417,7 @@ private fun DetailEditAction(
         minHeight = 40.dp,
     ) {
         Icon(
-            imageVector = Icons.Default.Edit,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
             contentDescription = contentDescription,
             modifier = Modifier.size(18.dp),
             tint = LedgerUiTheme.colorScheme.primary,
@@ -425,27 +432,50 @@ fun DetailItem(
     value: String,
     iconTint: Color = LedgerUiTheme.colorScheme.primary,
     valueColor: Color = Color.Unspecified,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+) {
+    DetailItem(
+        painter = rememberVectorPainter(icon),
+        label = label,
+        value = value,
+        iconTint = iconTint,
+        valueColor = valueColor,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun DetailItem(
+    painter: Painter,
+    label: String,
+    value: String,
+    iconTint: Color = LedgerUiTheme.colorScheme.primary,
+    valueColor: Color = Color.Unspecified,
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier,
-        verticalAlignment = Alignment.Top
+        verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            icon,
+            painter = painter,
             contentDescription = null,
             modifier = Modifier.size(20.dp),
-            tint = iconTint
+            tint = iconTint,
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column {
-            Text(text = label, style = MaterialTheme.typography.labelMedium, color = LedgerUiTheme.colorScheme.outline)
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.footnote1,
+                color = LedgerUiTheme.colorScheme.outline,
+            )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MiuixTheme.textStyles.main,
                 fontWeight = FontWeight.Medium,
-                color = if (valueColor != Color.Unspecified) valueColor else Color.Unspecified
+                color = if (valueColor != Color.Unspecified) valueColor else Color.Unspecified,
             )
         }
     }

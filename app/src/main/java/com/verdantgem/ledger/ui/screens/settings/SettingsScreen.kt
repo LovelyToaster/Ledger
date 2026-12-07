@@ -1,27 +1,28 @@
 package com.verdantgem.ledger.ui.screens.settings
-import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
-import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material3.MaterialTheme
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
+import com.verdantgem.ledger.ui.theme.ThemeMode
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Import
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.UploadCloud
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 @Composable
 fun SettingsScreen(
@@ -30,7 +31,7 @@ fun SettingsScreen(
     onNavigateToTheme: () -> Unit,
     onNavigateToImportExport: () -> Unit,
     onNavigateToDatabaseHealth: () -> Unit,
-    themeMode: com.verdantgem.ledger.ui.theme.ThemeMode
+    themeMode: ThemeMode,
 ) {
     Scaffold(
         topBar = {
@@ -39,13 +40,16 @@ fun SettingsScreen(
                 titleText = "设置",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = "返回",
+                        )
                     }
                 },
-                windowInsets = WindowInsets.statusBars
+                windowInsets = WindowInsets.statusBars,
             )
         },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         Column(
             modifier = Modifier
@@ -57,53 +61,66 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = HyperOs4Tokens.Shape.card,
             ) {
-                val groupSurface = LedgerUiTheme.colorScheme.surface
-                ListItem(
-                    headlineContent = { Text("主题设置") },
-                    supportingContent = {
-                        Text(when(themeMode) {
-                            com.verdantgem.ledger.ui.theme.ThemeMode.LIGHT -> "浅色"
-                            com.verdantgem.ledger.ui.theme.ThemeMode.DARK -> "深色"
-                            com.verdantgem.ledger.ui.theme.ThemeMode.SYSTEM -> "跟随系统"
-                        })
+                ArrowPreference(
+                    title = "主题设置",
+                    summary = when (themeMode) {
+                        ThemeMode.LIGHT -> "浅色"
+                        ThemeMode.DARK -> "深色"
+                        ThemeMode.SYSTEM -> "跟随系统"
                     },
-                    leadingContent = { Icon(Icons.Default.Palette, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    startAction = {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Theme),
+                            contentDescription = null,
+                            tint = LedgerUiTheme.colorScheme.primary,
+                        )
+                    },
                     onClick = onNavigateToTheme,
-                    containerColor = groupSurface,
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp)
 
-                ListItem(
-                    headlineContent = { Text("导入导出") },
-                    supportingContent = { Text("从文件导入账单数据") },
-                    leadingContent = { Icon(Icons.Default.FileUpload, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                ArrowPreference(
+                    title = "导入导出",
+                    summary = "从文件导入账单数据",
+                    startAction = {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Import),
+                            contentDescription = null,
+                            tint = LedgerUiTheme.colorScheme.primary,
+                        )
+                    },
                     onClick = onNavigateToImportExport,
-                    containerColor = groupSurface,
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp)
 
-                ListItem(
-                    headlineContent = { Text("数据库检查") },
-                    supportingContent = { Text("查找并修复重复记账条目") },
-                    leadingContent = { Icon(Icons.Default.Build, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                ArrowPreference(
+                    title = "数据库检查",
+                    summary = "查找并修复重复记账条目",
+                    startAction = {
+                        Icon(
+                            Icons.Outlined.Build,
+                            contentDescription = null,
+                            tint = LedgerUiTheme.colorScheme.primary,
+                        )
+                    },
                     onClick = onNavigateToDatabaseHealth,
-                    containerColor = groupSurface,
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp)
 
-                ListItem(
-                    headlineContent = { Text("数据同步设置") },
-                    supportingContent = { Text("配置 WebDAV 参数和自动同步") },
-                    leadingContent = { Icon(Icons.Default.CloudSync, contentDescription = null, tint = LedgerUiTheme.colorScheme.primary) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                ArrowPreference(
+                    title = "数据同步设置",
+                    summary = "配置 WebDAV 参数和自动同步",
+                    startAction = {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.UploadCloud),
+                            contentDescription = null,
+                            tint = LedgerUiTheme.colorScheme.primary,
+                        )
+                    },
                     onClick = onNavigateToWebDav,
-                    containerColor = groupSurface,
                 )
             }
         }

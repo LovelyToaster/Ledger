@@ -1,15 +1,8 @@
 package com.verdantgem.ledger.ui.components.miuix
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.SnapPosition
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,50 +10,35 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.verdantgem.ledger.ui.components.SegmentedToggle
-import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
-import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Calendar
-import kotlin.math.abs
 
 /**
- * Miuix calendar dialog. Miuix 0.9.4-rc01 does not expose a date picker, so the
- * calendar grid is kept in Ledger and its container/actions use Miuix.
+ * Miuix calendar dialog. Miuix does not expose a calendar date picker, so the
+ * calendar grid is kept in Ledger while container, wheel, tabs and actions use Miuix.
  */
 @Composable
 fun LedgerMiuixDatePickerDialog(
@@ -70,8 +48,6 @@ fun LedgerMiuixDatePickerDialog(
     onDismiss: () -> Unit,
     title: String = "选择日期",
 ) {
-    BackHandler(enabled = show, onBack = onDismiss)
-
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val initial = remember(initialDate) {
@@ -80,8 +56,6 @@ fun LedgerMiuixDatePickerDialog(
     var displayedYear by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.YEAR)) }
     var displayedMonth by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.MONTH)) }
     var selectedDay by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.DAY_OF_MONTH)) }
-    val glassBackdrop = LocalLedgerGlassBackdrop.current
-    val dialogShape = RoundedCornerShape(HyperOs4Tokens.Shape.dialog)
 
     LaunchedEffect(show, initialDate) {
         if (show) {
@@ -94,57 +68,49 @@ fun LedgerMiuixDatePickerDialog(
         }
     }
 
-    OverlayDialog(
+    LedgerMiuixDialog(
         show = show,
-        modifier = ledgerGlassOverlayModifier(glassBackdrop, dialogShape),
         title = title,
-        backgroundColor = if (glassBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-        enableWindowDim = true,
+        backgroundColor = MiuixTheme.colorScheme.surface,
         onDismissRequest = onDismiss,
-        outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
-        insideMargin = DpSize(20.dp, 20.dp),
-        defaultWindowInsetsPadding = true,
-        cornerRadius = HyperOs4Tokens.Shape.dialog,
         // AddRecordScreen 的内容仍由手动布局控制；使用当前最小 Miuix
         // Scaffold host 承载弹层，避免投递到外层 root host。
         renderInRootScaffold = false,
     ) {
-        CompositionLocalProvider(LocalLedgerGlassControlsEnabled provides true) {
-            Column {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    LedgerMiuixCalendar(
-                        year = displayedYear,
-                        month = displayedMonth,
-                        selectedDay = selectedDay,
-                        onMonthChange = { delta ->
-                            val next = Calendar.getInstance().apply {
-                                set(Calendar.YEAR, displayedYear)
-                                set(Calendar.MONTH, displayedMonth)
-                                set(Calendar.DAY_OF_MONTH, 1)
-                                add(Calendar.MONTH, delta)
-                            }
-                            displayedYear = next.get(Calendar.YEAR)
-                            displayedMonth = next.get(Calendar.MONTH)
-                            selectedDay = selectedDay.coerceAtMost(daysInMonth(displayedYear, displayedMonth))
-                        },
-                        onDaySelected = { selectedDay = it },
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
-                    LedgerMiuixTextButton(onClick = {
-                        onConfirm(localDateMillis(displayedYear, displayedMonth, selectedDay))
-                    }) { Text("确定") }
-                }
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                LedgerMiuixCalendar(
+                    year = displayedYear,
+                    month = displayedMonth,
+                    selectedDay = selectedDay,
+                    onMonthChange = { delta ->
+                        val next = Calendar.getInstance().apply {
+                            set(Calendar.YEAR, displayedYear)
+                            set(Calendar.MONTH, displayedMonth)
+                            set(Calendar.DAY_OF_MONTH, 1)
+                            add(Calendar.MONTH, delta)
+                        }
+                        displayedYear = next.get(Calendar.YEAR)
+                        displayedMonth = next.get(Calendar.MONTH)
+                        selectedDay = selectedDay.coerceAtMost(daysInMonth(displayedYear, displayedMonth))
+                    },
+                    onDaySelected = { selectedDay = it },
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
+                LedgerMiuixTextButton(onClick = {
+                    onConfirm(localDateMillis(displayedYear, displayedMonth, selectedDay))
+                }) { Text("确定") }
             }
         }
     }
@@ -174,7 +140,10 @@ private fun LedgerMiuixCalendar(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             LedgerMiuixIconButton(onClick = { onMonthChange(-1) }) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = "上个月")
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
+                    contentDescription = "上个月",
+                )
             }
             Text(
                 text = "%04d年%02d月".format(year, month + 1),
@@ -182,7 +151,10 @@ private fun LedgerMiuixCalendar(
                 color = MiuixTheme.colorScheme.onSurface,
             )
             LedgerMiuixIconButton(onClick = { onMonthChange(1) }) {
-                Icon(Icons.Default.ChevronRight, contentDescription = "下个月")
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                    contentDescription = "下个月",
+                )
             }
         }
 
@@ -268,8 +240,6 @@ fun LedgerMiuixDateTimePickerDialog(
     onConfirm: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    BackHandler(enabled = show, onBack = onDismiss)
-
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var showTime by remember(initialDate) { mutableIntStateOf(0) }
@@ -281,8 +251,6 @@ fun LedgerMiuixDateTimePickerDialog(
     var selectedMonth by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.MONTH)) }
     var selectedHour by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.HOUR_OF_DAY)) }
     var selectedMinute by remember(initialDate) { mutableIntStateOf(initial.get(Calendar.MINUTE)) }
-    val glassBackdrop = LocalLedgerGlassBackdrop.current
-    val dialogShape = RoundedCornerShape(HyperOs4Tokens.Shape.dialog)
 
     LaunchedEffect(show, initialDate) {
         if (show) {
@@ -299,92 +267,84 @@ fun LedgerMiuixDateTimePickerDialog(
         }
     }
 
-    OverlayDialog(
+    LedgerMiuixDialog(
         show = show,
-        modifier = ledgerGlassOverlayModifier(glassBackdrop, dialogShape),
         title = if (showTime == 0) "选择日期" else "选择时间",
-        backgroundColor = if (glassBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface,
-        enableWindowDim = true,
+        backgroundColor = MiuixTheme.colorScheme.surface,
         onDismissRequest = onDismiss,
-        outsideMargin = DpSize(HyperOs4Tokens.Spacing.modalHorizontal, HyperOs4Tokens.Spacing.modalHorizontal),
-        insideMargin = DpSize(20.dp, 20.dp),
-        defaultWindowInsetsPadding = true,
-        cornerRadius = HyperOs4Tokens.Shape.dialog,
         // AddRecordScreen 的内容仍由手动布局控制；使用当前最小 Miuix
         // Scaffold host 承载弹层，避免投递到外层 root host。
         renderInRootScaffold = false,
     ) {
-        CompositionLocalProvider(LocalLedgerGlassControlsEnabled provides true) {
-            Column {
-                SegmentedToggle(
-                    leftLabel = "日期 %02d-%02d".format(selectedMonth + 1, selectedDate),
-                    rightLabel = "时间 %02d:%02d".format(selectedHour, selectedMinute),
-                    isRightSelected = showTime == 1,
-                    onSelect = { isTime -> showTime = if (isTime) 1 else 0 },
-                    modifier = Modifier.fillMaxWidth(),
-                    height = 36.dp,
-                    fontSize = 13.sp,
-                    fillWidth = true,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
+        Column {
+            LedgerMiuixTabRowWithContour(
+                tabs = listOf(
+                    "日期 %02d-%02d".format(selectedMonth + 1, selectedDate),
+                    "时间 %02d:%02d".format(selectedHour, selectedMinute),
+                ),
+                selectedTabIndex = showTime,
+                onTabSelected = { showTime = it },
+                modifier = Modifier.fillMaxWidth(),
+                height = 36.dp,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
 
-                if (showTime == 0) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        LedgerMiuixCalendar(
-                            year = selectedYear,
-                            month = selectedMonth,
-                            selectedDay = selectedDate,
-                            onMonthChange = { delta ->
-                                val next = Calendar.getInstance().apply {
-                                    set(selectedYear, selectedMonth, 1)
-                                    add(Calendar.MONTH, delta)
-                                }
-                                selectedYear = next.get(Calendar.YEAR)
-                                selectedMonth = next.get(Calendar.MONTH)
-                                selectedDate = selectedDate.coerceAtMost(daysInMonth(selectedYear, selectedMonth))
-                            },
-                            onDaySelected = { selectedDate = it },
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        TimeWheelSelector(
-                            hour = selectedHour,
-                            minute = selectedMinute,
-                            onHourChange = { selectedHour = it },
-                            onMinuteChange = { selectedMinute = it },
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+            if (showTime == 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
-                    LedgerMiuixTextButton(onClick = {
-                        onConfirm(
-                            localDateTimeMillis(
-                                selectedYear,
-                                selectedMonth,
-                                selectedDate,
-                                selectedHour,
-                                selectedMinute,
-                            ),
-                        )
-                    }) { Text("确认") }
+                    LedgerMiuixCalendar(
+                        year = selectedYear,
+                        month = selectedMonth,
+                        selectedDay = selectedDate,
+                        onMonthChange = { delta ->
+                            val next = Calendar.getInstance().apply {
+                                set(selectedYear, selectedMonth, 1)
+                                add(Calendar.MONTH, delta)
+                            }
+                            selectedYear = next.get(Calendar.YEAR)
+                            selectedMonth = next.get(Calendar.MONTH)
+                            selectedDate = selectedDate.coerceAtMost(daysInMonth(selectedYear, selectedMonth))
+                        },
+                        onDaySelected = { selectedDate = it },
+                    )
                 }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TimeWheelSelector(
+                        hour = selectedHour,
+                        minute = selectedMinute,
+                        onHourChange = { selectedHour = it },
+                        onMinuteChange = { selectedMinute = it },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
+                LedgerMiuixTextButton(onClick = {
+                    onConfirm(
+                        localDateTimeMillis(
+                            selectedYear,
+                            selectedMonth,
+                            selectedDate,
+                            selectedHour,
+                            selectedMinute,
+                        ),
+                    )
+                }) { Text("确认") }
             }
         }
     }
@@ -397,168 +357,38 @@ private fun TimeWheelSelector(
     onHourChange: (Int) -> Unit,
     onMinuteChange: (Int) -> Unit,
 ) {
-    val itemHeight = 44.dp
-    val visibleCount = 5
-    val wheelHeight = itemHeight * visibleCount
-    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
-    val highlightColor = MiuixTheme.colorScheme.primaryContainer.copy(
-        alpha = if (glassControlsEnabled) 0.38f else 0.55f,
-    )
-
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(wheelHeight),
-        contentAlignment = Alignment.Center,
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(itemHeight)
-                .clip(RoundedCornerShape(14.dp))
-                .background(highlightColor),
+        NumberPicker(
+            value = hour.coerceIn(0, 23),
+            onValueChange = onHourChange,
+            range = 0..23,
+            label = { "%02d".format(it) },
+            visibleItemCount = 5,
+            wrapAround = true,
+            modifier = Modifier.width(88.dp),
         )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircularWheelColumn(
-                count = 24,
-                value = hour,
-                onValueChange = onHourChange,
-                itemHeight = itemHeight,
-                visibleCount = visibleCount,
-                modifier = Modifier.width(88.dp),
-            )
-            Text(
-                text = ":",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            CircularWheelColumn(
-                count = 60,
-                value = minute,
-                onValueChange = onMinuteChange,
-                itemHeight = itemHeight,
-                visibleCount = visibleCount,
-                modifier = Modifier.width(88.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun CircularWheelColumn(
-    count: Int,
-    value: Int,
-    onValueChange: (Int) -> Unit,
-    itemHeight: androidx.compose.ui.unit.Dp,
-    visibleCount: Int,
-    modifier: Modifier = Modifier,
-) {
-    val cycles = 400
-    val middleCycle = cycles / 2
-    val totalItems = count * cycles
-    val initialIndex = remember(count) { middleCycle * count + value.coerceIn(0, count - 1) }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
-    val flingBehavior = rememberSnapFlingBehavior(
-        lazyListState = listState,
-        snapPosition = SnapPosition.Center,
-    )
-    val coroutineScope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
-    val currentValue by rememberUpdatedState(value)
-    val currentOnValueChange by rememberUpdatedState(onValueChange)
-
-    val centeredIndex by remember(listState, initialIndex) {
-        derivedStateOf {
-            val layoutInfo = listState.layoutInfo
-            val visibleItems = layoutInfo.visibleItemsInfo
-            if (visibleItems.isEmpty()) {
-                initialIndex
-            } else {
-                val viewportCenter =
-                    (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
-                visibleItems.minByOrNull { item ->
-                    abs((item.offset + item.size / 2) - viewportCenter)
-                }?.index ?: initialIndex
-            }
-        }
-    }
-
-    LaunchedEffect(centeredIndex) {
-        val newValue = centeredIndex % count
-        if (newValue != currentValue) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            currentOnValueChange(newValue)
-        }
-    }
-
-    LaunchedEffect(value) {
-        val normalized = value.coerceIn(0, count - 1)
-        if (!listState.isScrollInProgress && (centeredIndex % count) != normalized) {
-            listState.scrollToItem(middleCycle * count + normalized)
-        }
-    }
-
-    val verticalPadding = itemHeight * (visibleCount / 2)
-
-    LazyColumn(
-        state = listState,
-        flingBehavior = flingBehavior,
-        contentPadding = PaddingValues(vertical = verticalPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.height(itemHeight * visibleCount),
-    ) {
-        items(count = totalItems) { index ->
-            val displayValue = index % count
-            val distance = abs(index - centeredIndex)
-            val fontSize = when (distance) {
-                0 -> 22.sp
-                1 -> 17.sp
-                else -> 14.sp
-            }
-            val fontWeight = if (distance == 0) FontWeight.SemiBold else FontWeight.Normal
-            val textColor = if (distance == 0) {
-                MiuixTheme.colorScheme.onSurface
-            } else {
-                MiuixTheme.colorScheme.onSurfaceSecondary
-            }
-            val alpha = when (distance) {
-                0 -> 1f
-                1 -> 0.65f
-                else -> 0.35f
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(itemHeight)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        if (index != centeredIndex) {
-                            coroutineScope.launch {
-                                listState.animateScrollToItem(index)
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "%02d".format(displayValue),
-                    fontSize = fontSize,
-                    fontWeight = fontWeight,
-                    color = textColor,
-                    modifier = Modifier.alpha(alpha),
-                )
-            }
-        }
+        Text(
+            text = ":",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+        NumberPicker(
+            value = minute.coerceIn(0, 59),
+            onValueChange = onMinuteChange,
+            range = 0..59,
+            label = { "%02d".format(it) },
+            visibleItemCount = 5,
+            wrapAround = true,
+            modifier = Modifier.width(88.dp),
+        )
     }
 }
 
