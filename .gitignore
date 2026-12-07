@@ -15,6 +15,5 @@
 local.properties
 *.keystore
 .xls
-/docs/
 /.codex/
 /.agents/
