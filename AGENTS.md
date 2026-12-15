@@ -7,7 +7,7 @@
 ## 1. 项目基线与工具链
 
 - **包名**：`com.verdantgem.ledger`
-- **当前版本**：`1.8.1`（`versionCode = 29`，定义于 `app/build.gradle.kts`）
+- **当前版本**：`2.0.0`（`versionCode = 30`，定义于 `app/build.gradle.kts`）
 - **Android SDK**：`minSdk = 34`（Android 14）、`targetSdk = 36`（Android 16）、`compileSdk = 37`、`buildToolsVersion = "36.1.0"`
 - **核心工具链**（`gradle/libs.versions.toml`、`gradle/wrapper/gradle-wrapper.properties`）：
   - Gradle `9.3.1` / AGP `9.1.0`
@@ -40,19 +40,19 @@
 
 ### 2.1 主题边界（固定色板 + 双框架兼容）
 
-- **主主题与校准字体阶梯**：`LedgerTheme`（`ui/theme/Theme.kt`）以 `MiuixTheme` 为主显示主题，提供 `LedgerUiTheme.colorScheme` 与 `MiuixTheme.colorScheme`/`textStyles`；通过 `ledgerMiuixTextStyles()`（`defaultTextStyles(...)`）下调并校准全局字号阶梯（`title1 = 28sp`、`title2 = 22sp`、`title3 = 19sp`、`title4 = 17sp`、`main`/`button`/`paragraph = 15sp`、`body1 = 14sp`、`body2 = 13sp`、`footnote1 = 12sp`、`footnote2 = 11sp`），金额与统计数字统一使用 `TextStyle.tabularNumbers()`（`tnum`）。
+- **主主题与校准字体阶梯**：`LedgerTheme`（`ui/theme/Theme.kt`）以 `MiuixTheme` 为主显示主题，提供 `LedgerUiTheme.colorScheme` 与 `MiuixTheme.colorScheme`/`textStyles`；通过 `ledgerMiuixTextStyles()`（`defaultTextStyles(...)`）下调并校准全局字号阶梯（`title1 = 30sp`、`title2 = 23sp`、`title3 = 20sp`、`title4 = 18sp`、`main`/`button`/`paragraph = 16sp`、`body1 = 15sp`、`body2 = 14sp`、`footnote1 = 13sp`、`footnote2 = 12sp`），金额与统计数字统一使用 `TextStyle.tabularNumbers()`（`tnum`）。
 - **为何不使用壁纸动态取色**：应用有意使用固定的浅/深色品牌与容器色板（`MiuixLightPalette` / `MiuixDarkPalette`），避免不同系统壁纸破坏收入/支出语义色与卡片对比度。
 - **Material 3 兼容层**：`MaterialTheme` 仅用于保留 `dimens`（`ui/theme/Dimens.kt`）以及少量缺少 Miuix 语义对应项的 Material Icons Extended 图标（如分类图标、柱状图、日历等）；排版样式已统一迁移至 `MiuixTheme.textStyles.*`，新写或重构页面优先使用 Miuix 原生组件与 `LedgerUiTheme`/`MiuixTheme` token。
 
 ### 2.2 Miuix 适配封装与 `0.9.5-rc05` API 契约
 
-- **稳定边界**：页面通过 `ui/components/miuix/LedgerMiuixComponents.kt`（如 `LedgerMiuixScaffold`、`LedgerMiuixTopAppBar`、`LedgerMiuixDialog`、`LedgerMiuixAlertDialog`、`LedgerMiuixDialogActionRow`、`LedgerMiuixFloatingSheet`、`LedgerMiuixTabRowWithContour`、基于 `TextFieldState` 的 `LedgerMiuixTextField` 等）以及官方 `miuix-glass` / `miuix-preference` 原生组件（`GlassNavigationBar`、`GlassIconButton`、`GlassSegmentedTabRow`、`GlassDialogButton`、`ArrowPreference`、`SwitchPreference`、`RadioButtonPreference`、`OverlayIconDropdownMenu`、`NumberPicker`、`TabRowWithContour`）调用 Miuix，隔离上游实验性 API 变更。
+- **稳定边界**：页面通过 `ui/components/miuix/LedgerMiuixComponents.kt`（如 `LedgerMiuixScaffold`、`LedgerMiuixTopAppBar`、`LedgerMiuixDialog`、`LedgerMiuixAlertDialog`、`LedgerMiuixDialogActionRow`、`LedgerMiuixFloatingSheet`、`LedgerMiuixGlassCard`、`LedgerMiuixTabRowWithContour`、基于 `TextFieldState` 的 `LedgerMiuixTextField` 等）以及官方 `miuix-glass` / `miuix-preference` 原生组件（`GlassTopAppBar`、`GlassNavigationBar`、`GlassIconButton`、`GlassSegmentedTabRow`、`GlassDialogButton`、`GlassBottomSheet`、`GlassCard`、`GlassIconDropdownMenu`、`ArrowPreference`、`SwitchPreference`、`RadioButtonPreference`、`NumberPicker`、`TabRowWithContour`）调用 Miuix，隔离上游实验性 API 变更。
 - **图标体系（`miuix-icons-symbol`）**：
   - 旧版 `miuix-icons`（`MiuixIcons.Home` / `icon.extended.*`）已在 Miuix `0.9.5-rc03` 移除。
   - Miuix 内置图标统一使用 `MiuixIcons.Symbol.*`（按需单文件导入 `top.yukonga.miuix.kmp.icon.symbol.<Name>`），常规场景通过 `rememberSymbolPainter(MiuixIcons.Symbol.<Name>)` 绘制，需要 `ImageVector` 时（如 `GlassNavigationItem`）通过 `remember { MiuixIcons.Symbol.<Name>.toImageVector() }` 缓存；缺少对应业务语义的图标保留 Material Icons Extended。
 - **Glass / Blur / Preference API 边界**：
-  - `isRuntimeShaderSupported()` 位于 `top.yukonga.miuix.kmp.material`（由 `miuix-material-android` 提供）；`LocalLedgerGlassBackdrop` 与 `LocalLedgerGlassControlsEnabled` 由根容器注入，单层 `rememberLayerBackdrop` 仅记录正文内容区域，PopupHost 本身不得被录入 backdrop，防止递归采样异常。
-  - **官方玻璃管线与弹层统一**：底栏使用 `miuix-glass-android` 的 `GlassNavigationBar`（内嵌 `GlassIconButton` 作为 `+` 记账尾随动作）；页面级分段切换在支持 runtime shader 且非玻璃弹层内部时通过 `LedgerMiuixTabRowWithContour` 接入 `GlassSegmentedTabRow`（使用独立 `rememberLayerBackdrop` 避免自采样），弹层内或降级分支使用高对比 `TabRowWithContour`；全应用所有弹层统一由 `LedgerMiuixDialog`（`OverlayDialog` + `DialogMotion.Glass` + `glassDialogSurface` + `GlassDialogDefaults.ScrimColor`）渲染，操作按钮行由 `LedgerMiuixDialogActionRow` 在玻璃态下分发至原生 `GlassDialogButton`（`Normal`/`Primary`/`Destructive`）；文本输入框统一基于 `TextFieldState`，由 `LedgerMiuixTextField` 根据 `LocalLedgerGlassControlsEnabled` 分发到 `GlassTextField` 或 `MiuixTextField`。早前的自定义 `LedgerGlassOverlay.kt`、`LedgerGlassLens.kt` 与 `SegmentedToggle.kt` 已移除。
+  - `isRuntimeShaderSupported()` 位于 `top.yukonga.miuix.kmp.material`（由 `miuix-material-android` 提供）；`LocalLedgerGlassBackdrop`、`LocalLedgerGlassTopBarBackdrop` 与 `LocalLedgerGlassControlsEnabled` 由根容器/弹层注入：单层 `rememberLayerBackdrop` 仅记录正文内容区域，`topBar` 与 `PopupHost` 均不得被录入其自身所采样的 `backdrop`，防止递归采样异常（其中 `AddRecordScreen` 将 `TopAppBar` 置于 `content` 内，故通过 `LocalLedgerGlassTopBarBackdrop` 仅在 `Scaffold.topBar` 插槽开启 `GlassTopAppBar`）。
+  - **官方玻璃管线与全量弹层统一**：底栏使用 `miuix-glass-android` 的 `GlassNavigationBar`（内嵌 `GlassIconButton` 作为 `+` 记账尾随动作）；顶栏在 `LedgerMiuixScaffold.topBar` 且支持 runtime shader 时由 `LedgerMiuixTopAppBar` 分发至 `GlassTopAppBar`；页面级与弹窗分段切换在支持 runtime shader 时通过 `LedgerMiuixTabRowWithContour` 接入 `GlassSegmentedTabRow`（使用独立 `rememberLayerBackdrop` 避免自采样），降级分支使用高对比 `TabRowWithContour`；全应用弹窗与快速记账悬浮卡由 `LedgerMiuixDialog`（`OverlayDialog` + `DialogMotion.Glass` + `glassDialogSurface` + `GlassDialogDefaults.ScrimColor`）渲染，操作按钮行由 `LedgerMiuixDialogActionRow` 在玻璃态下分发至原生 `GlassDialogButton`（`Normal`/`Primary`/`Destructive`）；底部抽屉浮层（图标选择、账单分类选择）由 `LedgerMiuixFloatingSheet` 在支持 runtime shader 时分发至 `GlassBottomSheet`（`SheetMotion.Glass` + 可选 `progressiveBlur`），降级分支回落 `OverlayBottomSheet`；弹窗与浮层内分组卡片统一使用 `LedgerMiuixGlassCard`（玻璃上下文委托给 `GlassCard`，降级回落 `MiuixCard`）；`CategoryEditScreen` 顶栏菜单使用放置于内容录制层外 `BoxScope` 的 `GlassIconDropdownMenu` + `glassPopupAnchor`；`NoteSuggestionPanel` 在弹层内使用 `LedgerMiuixGlassCard`、在页面层使用独立 backdrop 的 `Modifier.glassPanel`；文本输入框统一基于 `TextFieldState`，由 `LedgerMiuixTextField` 根据 `LocalLedgerGlassControlsEnabled` 分发到 `GlassTextField` 或 `MiuixTextField`。早前的自定义 `LedgerGlassOverlay.kt`、`LedgerGlassLens.kt` 与 `SegmentedToggle.kt` 已移除。
 
 ### 2.3 返回键与 Navigation Event 协调
 
