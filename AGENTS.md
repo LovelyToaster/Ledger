@@ -40,19 +40,19 @@
 
 ### 2.1 主题边界（固定色板 + 双框架兼容）
 
-- **主主题**：`LedgerTheme`（`ui/theme/Theme.kt`）以 `MiuixTheme` 为主显示主题，提供 `LedgerUiTheme.colorScheme` 与 `MiuixTheme.colorScheme`/`textStyles`。
+- **主主题与校准字体阶梯**：`LedgerTheme`（`ui/theme/Theme.kt`）以 `MiuixTheme` 为主显示主题，提供 `LedgerUiTheme.colorScheme` 与 `MiuixTheme.colorScheme`/`textStyles`；通过 `ledgerMiuixTextStyles()`（`defaultTextStyles(...)`）下调并校准全局字号阶梯（`title1 = 28sp`、`title2 = 22sp`、`title3 = 19sp`、`title4 = 17sp`、`main`/`button`/`paragraph = 15sp`、`body1 = 14sp`、`body2 = 13sp`、`footnote1 = 12sp`、`footnote2 = 11sp`），金额与统计数字统一使用 `TextStyle.tabularNumbers()`（`tnum`）。
 - **为何不使用壁纸动态取色**：应用有意使用固定的浅/深色品牌与容器色板（`MiuixLightPalette` / `MiuixDarkPalette`），避免不同系统壁纸破坏收入/支出语义色与卡片对比度。
 - **Material 3 兼容层**：`MaterialTheme` 仅用于保留 `dimens`（`ui/theme/Dimens.kt`）以及少量缺少 Miuix 语义对应项的 Material Icons Extended 图标（如分类图标、柱状图、日历等）；排版样式已统一迁移至 `MiuixTheme.textStyles.*`，新写或重构页面优先使用 Miuix 原生组件与 `LedgerUiTheme`/`MiuixTheme` token。
 
 ### 2.2 Miuix 适配封装与 `0.9.5-rc05` API 契约
 
-- **稳定边界**：页面通过 `ui/components/miuix/LedgerMiuixComponents.kt`（如 `LedgerMiuixScaffold`、`LedgerMiuixTopAppBar`、`LedgerMiuixDialog`、`LedgerMiuixAlertDialog`、`LedgerMiuixFloatingSheet`、`LedgerMiuixTabRowWithContour`、基于 `TextFieldState` 的 `LedgerMiuixTextField` 等）以及官方 `miuix-glass` / `miuix-preference` 原生组件（`GlassNavigationBar`、`GlassIconButton`、`ArrowPreference`、`SwitchPreference`、`RadioButtonPreference`、`NumberPicker`、`TabRowWithContour`）调用 Miuix，隔离上游实验性 API 变更。
+- **稳定边界**：页面通过 `ui/components/miuix/LedgerMiuixComponents.kt`（如 `LedgerMiuixScaffold`、`LedgerMiuixTopAppBar`、`LedgerMiuixDialog`、`LedgerMiuixAlertDialog`、`LedgerMiuixDialogActionRow`、`LedgerMiuixFloatingSheet`、`LedgerMiuixTabRowWithContour`、基于 `TextFieldState` 的 `LedgerMiuixTextField` 等）以及官方 `miuix-glass` / `miuix-preference` 原生组件（`GlassNavigationBar`、`GlassIconButton`、`GlassSegmentedTabRow`、`GlassDialogButton`、`ArrowPreference`、`SwitchPreference`、`RadioButtonPreference`、`OverlayIconDropdownMenu`、`NumberPicker`、`TabRowWithContour`）调用 Miuix，隔离上游实验性 API 变更。
 - **图标体系（`miuix-icons-symbol`）**：
   - 旧版 `miuix-icons`（`MiuixIcons.Home` / `icon.extended.*`）已在 Miuix `0.9.5-rc03` 移除。
   - Miuix 内置图标统一使用 `MiuixIcons.Symbol.*`（按需单文件导入 `top.yukonga.miuix.kmp.icon.symbol.<Name>`），常规场景通过 `rememberSymbolPainter(MiuixIcons.Symbol.<Name>)` 绘制，需要 `ImageVector` 时（如 `GlassNavigationItem`）通过 `remember { MiuixIcons.Symbol.<Name>.toImageVector() }` 缓存；缺少对应业务语义的图标保留 Material Icons Extended。
 - **Glass / Blur / Preference API 边界**：
   - `isRuntimeShaderSupported()` 位于 `top.yukonga.miuix.kmp.material`（由 `miuix-material-android` 提供）；`LocalLedgerGlassBackdrop` 与 `LocalLedgerGlassControlsEnabled` 由根容器注入，单层 `rememberLayerBackdrop` 仅记录正文内容区域，PopupHost 本身不得被录入 backdrop，防止递归采样异常。
-  - **官方玻璃管线与弹层统一**：底栏使用 `miuix-glass-android` 的 `GlassNavigationBar`（内嵌 `GlassIconButton` 作为 `+` 记账尾随动作）；全应用所有弹层统一由 `LedgerMiuixDialog`（`OverlayDialog` + `DialogMotion.Glass` + `glassDialogSurface` + `GlassDialogDefaults.ScrimColor`）渲染；文本输入框统一基于 `TextFieldState`，由 `LedgerMiuixTextField` 根据 `LocalLedgerGlassControlsEnabled` 分发到 `GlassTextField` 或 `MiuixTextField`。早前的自定义 `LedgerGlassOverlay.kt`、`LedgerGlassLens.kt` 与 `SegmentedToggle.kt` 已移除。
+  - **官方玻璃管线与弹层统一**：底栏使用 `miuix-glass-android` 的 `GlassNavigationBar`（内嵌 `GlassIconButton` 作为 `+` 记账尾随动作）；页面级分段切换在支持 runtime shader 且非玻璃弹层内部时通过 `LedgerMiuixTabRowWithContour` 接入 `GlassSegmentedTabRow`（使用独立 `rememberLayerBackdrop` 避免自采样），弹层内或降级分支使用高对比 `TabRowWithContour`；全应用所有弹层统一由 `LedgerMiuixDialog`（`OverlayDialog` + `DialogMotion.Glass` + `glassDialogSurface` + `GlassDialogDefaults.ScrimColor`）渲染，操作按钮行由 `LedgerMiuixDialogActionRow` 在玻璃态下分发至原生 `GlassDialogButton`（`Normal`/`Primary`/`Destructive`）；文本输入框统一基于 `TextFieldState`，由 `LedgerMiuixTextField` 根据 `LocalLedgerGlassControlsEnabled` 分发到 `GlassTextField` 或 `MiuixTextField`。早前的自定义 `LedgerGlassOverlay.kt`、`LedgerGlassLens.kt` 与 `SegmentedToggle.kt` 已移除。
 
 ### 2.3 返回键与 Navigation Event 协调
 
@@ -167,6 +167,7 @@
 
 - **总览时间轴**：`DashboardViewModel` 将分组标签格式化为 `"今天"` / `"昨天"` / 本年 `MM-dd` / 跨年 `yyyy-MM-dd`，并基于近 6 个月记录生成 `dailyAggregates` 每日收支汇总。
 - **预算多页卡片**：`DashboardScreen` 使用 `BudgetCardPager` + `CategoryBudgetCard` 展示总预算与分类预算进度，点击跳转 `BudgetEditScreen` 管理。
-- **统计与环比**：`StatisticsViewModel` 支持 `StatsMode.RECENT`（本周逐日）、`MONTH`（当月逐日）、`YEAR`（当年逐月），使用 `SegmentedToggle` 切换收支、`showDetail` 切换一级/二级分类（二级前缀为 `父类别-子类别`），通过 `prevPeriodDistribution` / `activeComparisonMap` 计算上周期环比；`StatisticsScreen` 中的 `SimpleBarChart`、`CategoryPieChart` 与 `CategoryRankingList` 支持点击柱体气泡提示与分类下钻（`CategoryRecordsScreen`）。
+- **记账与分类管理工作流**：`AddRecordScreen` 与快速记账弹窗共用 `ExpandableCategoryGrid` / `CategoryGridTile`；高级记账工作台直接展示已选分类胶囊、可点击具体账单时间胶囊与等宽金额，数字键盘保留底部 `.` / `0` 旁留空位及 `WindowInsets.ime` 绝对值相减零跳动模型。分类编辑体系（`CategoryEditScreen` / `CategoryEditDetailScreen` / `TagListScreen`）采用 `background` 画布 + `SmallTitle` + `Card` + `ArrowPreference` + 顶栏 `OverlayIconDropdownMenu`（收纳重置入口）。
+- **统计与环比**：`StatisticsViewModel` 支持 `StatsMode.RECENT`（本周逐日）、`MONTH`（当月逐日）、`YEAR`（当年逐月），`StatisticsScreen` 通过 `LedgerMiuixTabRowWithContour` 切换周期与两处联动收支、`DetailModeChip` 切换大类/二级明细（二级前缀为 `父类别-子类别`），并以 `Card` 分组承载汇总指标与可点击的 `CategoryRankingList`（通过 `prevPeriodDistribution` / `activeComparisonMap` 计算上周期环比）；`SimpleBarChart` 支持点击柱体气泡提示与分类下钻（`CategoryRecordsScreen`）。
 - **`.xls` 导入**：`XlsImporter` 使用 Apache POI `HSSFWorkbook` 解析表头并按「子分类精确 → 一级分类精确 → 同收支类型兜底 → 任意分类」匹配，批量写入完成后单次触发 `DataChangeNotifier`；`app/build.gradle.kts` 中的 `pickFirsts += "/META-INF/services/**"` 保障 R8 后 POI ServiceLoader 正常加载。
 - **默认类别**：`DefaultCategories.kt` 在数据库分类为空时初始化 10 个支出父分类（出行交通、购物消费、健康医疗、居家生活、其他、食品餐饮、送礼人情、文化教育、休闲娱乐、快递）与 1 个收入父分类（收入）及其预设子分类与 `prompts`。
