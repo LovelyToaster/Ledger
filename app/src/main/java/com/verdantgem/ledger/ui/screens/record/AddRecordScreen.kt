@@ -455,7 +455,7 @@ fun AddRecordScreen(
                             state = noteState,
                             placeholder = {
                                 Text(
-                                    text = "添加备注（支持品牌/关键词自动匹配）",
+                                    text = "添加备注",
                                     style = MiuixTheme.textStyles.body2,
                                 )
                             },

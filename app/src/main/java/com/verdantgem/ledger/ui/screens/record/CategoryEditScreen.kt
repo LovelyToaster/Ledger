@@ -53,6 +53,7 @@ import com.verdantgem.ledger.ui.components.IconPickerDialog
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixGlassCard
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
@@ -74,7 +75,13 @@ import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
 import top.yukonga.miuix.kmp.icon.symbol.More
-import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -107,8 +114,21 @@ fun CategoryEditScreen(
     // 展开状态托管在 ViewModel 中，Navigation 跳转回来不丢失
     val expandedParentIds by viewModel.expandedParentIds.collectAsState()
     val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    var showMoreMenu by remember { mutableStateOf(false) }
+    val moreAnchor = rememberGlassPopupAnchor()
+    val menuBackdrop = if (isRuntimeShaderSupported()) {
+        rememberLayerBackdrop(backgroundColor = LedgerUiTheme.colorScheme.background)
+    } else {
+        null
+    }
 
-    Scaffold(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (menuBackdrop != null) Modifier.layerBackdrop(menuBackdrop) else Modifier),
+        ) {
+            Scaffold(
         topBar = {
             TopAppBar(
                 centerComposableTitle = true,
@@ -142,20 +162,18 @@ fun CategoryEditScreen(
                             contentDescription = "添加分类",
                         )
                     }
-                    OverlayIconDropdownMenu(
-                        entry = DropdownEntry(
-                            items = listOf(
-                                DropdownItem(
-                                    text = "重置为默认分类",
-                                    onClick = { showResetConfirm = true },
-                                ),
-                            ),
+                    IconButton(
+                        onClick = { showMoreMenu = true },
+                        modifier = Modifier.glassPopupAnchor(
+                            anchor = moreAnchor,
+                            cornerRadius = 20.dp,
+                            floating = false,
                         ),
-                        collapseOnSelection = true,
                     ) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
                             contentDescription = "更多操作",
+                            modifier = Modifier.glassPopupAnchorContent(moreAnchor),
                         )
                     }
                 },
@@ -250,15 +268,14 @@ fun CategoryEditScreen(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
-                    Surface(
+                    LedgerMiuixGlassCard(
                         onClick = { showIconPicker = true },
-                        shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
-                        color = MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        cornerRadius = HyperOs4Tokens.Shape.surface,
+                        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             CategoryIcon(
                                 icon = newIcon,
@@ -319,6 +336,32 @@ fun CategoryEditScreen(
             dismissText = "取消",
             onDismissClick = { showResetConfirm = false },
             confirmDestructive = true,
+        )
+    }
+        }
+
+        GlassIconDropdownMenu(
+            show = showMoreMenu,
+            onDismissRequest = { showMoreMenu = false },
+            anchor = moreAnchor,
+            anchorContent = {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
+                    contentDescription = "更多操作",
+                )
+            },
+            entries = listOf(
+                DropdownEntry(
+                    items = listOf(
+                        DropdownItem(
+                            text = "重置为默认分类",
+                            onClick = { showResetConfirm = true },
+                        ),
+                    ),
+                ),
+            ),
+            backdrop = menuBackdrop,
+            collapseOnSelection = true,
         )
     }
 }
@@ -484,15 +527,14 @@ fun CategoryGroup(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
-                Surface(
+                LedgerMiuixGlassCard(
                     onClick = { showSubIconPicker = true },
-                    shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
-                    color = MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    cornerRadius = HyperOs4Tokens.Shape.surface,
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         CategoryIcon(
                             icon = subIcon,

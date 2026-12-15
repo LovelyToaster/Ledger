@@ -274,7 +274,7 @@ private fun DetailModeChip(selected: Boolean, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val glassModifier = if (isRuntimeShaderSupported()) {
         val chipBackdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
-        val pillShape = GlassSegmentedTabRowDefaults.shape(32.dp)
+        val pillShape = GlassSegmentedTabRowDefaults.shape(28.dp)
         val pillStroke = GlassTabRowDefaults.stroke()
         Modifier
             .glassPress(interactionSource = interactionSource, enabled = true)
@@ -290,8 +290,8 @@ private fun DetailModeChip(selected: Boolean, onClick: () -> Unit) {
 
     Box(
         modifier = Modifier
-            .height(32.dp)
-            .widthIn(min = 58.dp)
+            .height(28.dp)
+            .widthIn(min = 46.dp)
             .then(glassModifier)
             .clip(CircleShape)
             .background(MiuixTheme.colorScheme.surfaceVariant)
@@ -311,12 +311,12 @@ private fun DetailModeChip(selected: Boolean, onClick: () -> Unit) {
                 .fillMaxHeight()
                 .clip(CircleShape)
                 .background(if (selected) MiuixTheme.colorScheme.surface else Color.Transparent)
-                .padding(horizontal = 11.dp),
+                .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "详细",
-                style = MiuixTheme.textStyles.footnote1,
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 11.sp, lineHeight = 14.sp),
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceSecondary,
                 maxLines = 1,
@@ -521,8 +521,8 @@ fun StatisticsScreen(
                                 val income = index == 1
                                 if (income != isCategoryIncome) viewModel.toggleCategoryType()
                             },
-                            modifier = Modifier.width(128.dp),
-                            height = 32.dp,
+                            modifier = Modifier.width(92.dp),
+                            height = 28.dp,
                         )
                     }
 
@@ -712,7 +712,7 @@ fun CategoryRankingList(
                             fontWeight = FontWeight.Bold,
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             DetailModeChip(
@@ -726,8 +726,8 @@ fun CategoryRankingList(
                                     val income = index == 1
                                     if (income != isCategoryIncome) viewModel.toggleCategoryType()
                                 },
-                                modifier = Modifier.width(128.dp),
-                                height = 32.dp,
+                                modifier = Modifier.width(92.dp),
+                                height = 28.dp,
                             )
                         }
                     }
