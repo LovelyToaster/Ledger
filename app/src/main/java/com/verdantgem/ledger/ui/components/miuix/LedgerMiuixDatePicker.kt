@@ -3,6 +3,7 @@ package com.verdantgem.ledger.ui.components.miuix
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,23 +85,29 @@ fun LedgerMiuixDatePickerDialog(
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
             ) {
-                LedgerMiuixCalendar(
-                    year = displayedYear,
-                    month = displayedMonth,
-                    selectedDay = selectedDay,
-                    onMonthChange = { delta ->
-                        val next = Calendar.getInstance().apply {
-                            set(Calendar.YEAR, displayedYear)
-                            set(Calendar.MONTH, displayedMonth)
-                            set(Calendar.DAY_OF_MONTH, 1)
-                            add(Calendar.MONTH, delta)
-                        }
-                        displayedYear = next.get(Calendar.YEAR)
-                        displayedMonth = next.get(Calendar.MONTH)
-                        selectedDay = selectedDay.coerceAtMost(daysInMonth(displayedYear, displayedMonth))
-                    },
-                    onDaySelected = { selectedDay = it },
-                )
+                LedgerMiuixGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 20.dp,
+                    insideMargin = PaddingValues(12.dp),
+                ) {
+                    LedgerMiuixCalendar(
+                        year = displayedYear,
+                        month = displayedMonth,
+                        selectedDay = selectedDay,
+                        onMonthChange = { delta ->
+                            val next = Calendar.getInstance().apply {
+                                set(Calendar.YEAR, displayedYear)
+                                set(Calendar.MONTH, displayedMonth)
+                                set(Calendar.DAY_OF_MONTH, 1)
+                                add(Calendar.MONTH, delta)
+                            }
+                            displayedYear = next.get(Calendar.YEAR)
+                            displayedMonth = next.get(Calendar.MONTH)
+                            selectedDay = selectedDay.coerceAtMost(daysInMonth(displayedYear, displayedMonth))
+                        },
+                        onDaySelected = { selectedDay = it },
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(12.dp))
             LedgerMiuixDialogActionRow(
@@ -295,35 +302,47 @@ fun LedgerMiuixDateTimePickerDialog(
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    LedgerMiuixCalendar(
-                        year = selectedYear,
-                        month = selectedMonth,
-                        selectedDay = selectedDate,
-                        onMonthChange = { delta ->
-                            val next = Calendar.getInstance().apply {
-                                set(selectedYear, selectedMonth, 1)
-                                add(Calendar.MONTH, delta)
-                            }
-                            selectedYear = next.get(Calendar.YEAR)
-                            selectedMonth = next.get(Calendar.MONTH)
-                            selectedDate = selectedDate.coerceAtMost(daysInMonth(selectedYear, selectedMonth))
-                        },
-                        onDaySelected = { selectedDate = it },
-                    )
+                    LedgerMiuixGlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 20.dp,
+                        insideMargin = PaddingValues(12.dp),
+                    ) {
+                        LedgerMiuixCalendar(
+                            year = selectedYear,
+                            month = selectedMonth,
+                            selectedDay = selectedDate,
+                            onMonthChange = { delta ->
+                                val next = Calendar.getInstance().apply {
+                                    set(selectedYear, selectedMonth, 1)
+                                    add(Calendar.MONTH, delta)
+                                }
+                                selectedYear = next.get(Calendar.YEAR)
+                                selectedMonth = next.get(Calendar.MONTH)
+                                selectedDate = selectedDate.coerceAtMost(daysInMonth(selectedYear, selectedMonth))
+                            },
+                            onDaySelected = { selectedDate = it },
+                        )
+                    }
                 }
             } else {
-                Box(
+                LedgerMiuixGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false),
-                    contentAlignment = Alignment.Center,
+                    cornerRadius = 20.dp,
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    TimeWheelSelector(
-                        hour = selectedHour,
-                        minute = selectedMinute,
-                        onHourChange = { selectedHour = it },
-                        onMinuteChange = { selectedMinute = it },
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TimeWheelSelector(
+                            hour = selectedHour,
+                            minute = selectedMinute,
+                            onHourChange = { selectedHour = it },
+                            onMinuteChange = { selectedMinute = it },
+                        )
+                    }
                 }
             }
 

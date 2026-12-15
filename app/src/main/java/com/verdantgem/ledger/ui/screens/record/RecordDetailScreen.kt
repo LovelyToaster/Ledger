@@ -31,7 +31,6 @@ import com.verdantgem.ledger.ui.components.formatDateTime
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
@@ -330,18 +329,20 @@ fun RecordDetailScreen(
             val currentCat = allCategories.find { it.name == currentRecord.categoryName }
             LedgerMiuixFloatingSheet(
                 show = showCategoryPicker,
+                title = "选择分类",
+                endAction = {
+                    TextButton(onClick = { viewModel.dismissCategoryPickerDialog() }) {
+                        Text("完成")
+                    }
+                },
                 backgroundColor = LedgerUiTheme.colorScheme.surface,
                 onDismissRequest = { viewModel.dismissCategoryPickerDialog() },
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    LedgerMiuixFloatingSheetHeader(
-                        title = "选择分类",
-                        endAction = {
-                            TextButton(onClick = { viewModel.dismissCategoryPickerDialog() }) {
-                                Text("完成")
-                            }
-                        },
-                    )
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .padding(innerPadding)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
                     QuickCategoryPicker(
                         categories = allCategories,
                         selectedCategory = currentRecord.categoryName,

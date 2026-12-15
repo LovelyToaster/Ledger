@@ -16,8 +16,8 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconBu
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixGlassCard
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialog
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialogActionRow
 import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
@@ -78,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.pm.PackageManager
@@ -207,7 +208,7 @@ fun DashboardScreen(
     BackHandler(enabled = showAdvancedSearch) {
         showAdvancedSearch = false
     }
-    BackHandler(enabled = isSheetOpen) {
+    BackHandler(enabled = isSheetOpen && !showDatePicker) {
         if (!isQuickRecordSaving) isSheetOpen = false
     }
 
@@ -573,19 +574,7 @@ private fun AdvancedSearchDialog(
             // 类别
             Text("类别", style = MiuixTheme.textStyles.footnote1, color = LedgerUiTheme.colorScheme.outline)
             Spacer(modifier = Modifier.height(4.dp))
-            Surface(
-                onClick = { showCategoryPicker = !showCategoryPicker },
-                shape = RoundedCornerShape(16.dp),
-                color = if (categoryName != null) {
-                    LedgerUiTheme.colorScheme.primaryContainer.copy(
-                        alpha = if (glassControlsEnabled) 0.64f else 1f,
-                    )
-                } else {
-                    LedgerUiTheme.colorScheme.surfaceVariant.copy(
-                        alpha = if (glassControlsEnabled) 0.42f else 1f,
-                    )
-                }
-            ) {
+            val categoryRowContent: @Composable () -> Unit = {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -610,6 +599,25 @@ private fun AdvancedSearchDialog(
                     Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandMore1), contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }
+            if (categoryName != null) {
+                Surface(
+                    onClick = { showCategoryPicker = !showCategoryPicker },
+                    shape = RoundedCornerShape(16.dp),
+                    color = LedgerUiTheme.colorScheme.primaryContainer.copy(
+                        alpha = if (glassControlsEnabled) 0.64f else 1f,
+                    ),
+                ) {
+                    categoryRowContent()
+                }
+            } else {
+                LedgerMiuixGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    onClick = { showCategoryPicker = !showCategoryPicker },
+                ) {
+                    categoryRowContent()
+                }
+            }
 
             if (showCategoryPicker) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -629,44 +637,58 @@ private fun AdvancedSearchDialog(
             Text("时间范围", style = MiuixTheme.textStyles.footnote1, color = LedgerUiTheme.colorScheme.outline)
             Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Surface(
-                    onClick = { showStartPicker = true },
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (startTime != null) {
-                        LedgerUiTheme.colorScheme.primaryContainer.copy(
+                if (startTime != null) {
+                    Surface(
+                        onClick = { showStartPicker = true },
+                        shape = RoundedCornerShape(20.dp),
+                        color = LedgerUiTheme.colorScheme.primaryContainer.copy(
                             alpha = if (glassControlsEnabled) 0.64f else 1f,
-                        )
-                    } else {
-                        LedgerUiTheme.colorScheme.surfaceVariant.copy(
-                            alpha = if (glassControlsEnabled) 0.42f else 1f,
+                        ),
+                    ) {
+                        Text(
+                            text = dateFormatter.format(Date(startTime!!)),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MiuixTheme.textStyles.footnote2,
                         )
                     }
-                ) {
-                    Text(
-                        text = if (startTime != null) dateFormatter.format(Date(startTime!!)) else "开始日期",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        style = MiuixTheme.textStyles.footnote2
-                    )
+                } else {
+                    LedgerMiuixGlassCard(
+                        cornerRadius = 20.dp,
+                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        onClick = { showStartPicker = true },
+                    ) {
+                        Text(
+                            text = "开始日期",
+                            style = MiuixTheme.textStyles.footnote2,
+                        )
+                    }
                 }
                 Text("-", color = LedgerUiTheme.colorScheme.outline)
-                Surface(
-                    onClick = { showEndPicker = true },
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (endTime != null) {
-                        LedgerUiTheme.colorScheme.primaryContainer.copy(
+                if (endTime != null) {
+                    Surface(
+                        onClick = { showEndPicker = true },
+                        shape = RoundedCornerShape(20.dp),
+                        color = LedgerUiTheme.colorScheme.primaryContainer.copy(
                             alpha = if (glassControlsEnabled) 0.64f else 1f,
-                        )
-                    } else {
-                        LedgerUiTheme.colorScheme.surfaceVariant.copy(
-                            alpha = if (glassControlsEnabled) 0.42f else 1f,
+                        ),
+                    ) {
+                        Text(
+                            text = dateFormatter.format(Date(endTime!!)),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MiuixTheme.textStyles.footnote2,
                         )
                     }
-                ) {
-                    Text(
-                        text = if (endTime != null) dateFormatter.format(Date(endTime!!)) else "结束日期",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        style = MiuixTheme.textStyles.footnote2
-                    )
+                } else {
+                    LedgerMiuixGlassCard(
+                        cornerRadius = 20.dp,
+                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        onClick = { showEndPicker = true },
+                    ) {
+                        Text(
+                            text = "结束日期",
+                            style = MiuixTheme.textStyles.footnote2,
+                        )
+                    }
                 }
                 if (startTime != null || endTime != null) {
                     IconButton(onClick = { startTime = null; endTime = null }, modifier = Modifier.size(24.dp)) {
@@ -787,12 +809,19 @@ private fun QuickRecordOverlay(
     val isIncomeCat = effectiveCategory?.isIncome == true
     val displayCatName = effectiveCategory?.name ?: ""
 
-    LedgerMiuixFloatingSheet(
+    LedgerMiuixDialog(
         show = show,
+        onDismissRequest = onDismiss,
         backgroundColor = LedgerUiTheme.colorScheme.surface,
         enableWindowDim = true,
+        outsideMargin = DpSize(
+            HyperOs4Tokens.Spacing.modalHorizontal,
+            HyperOs4Tokens.Spacing.modalHorizontal,
+        ),
+        insideMargin = DpSize(0.dp, 0.dp),
+        maxWidth = 640.dp,
+        largeScreen = false,
         cornerRadius = HyperOs4Tokens.Shape.bottomSheet,
-        onDismissRequest = onDismiss,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

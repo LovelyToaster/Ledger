@@ -1,8 +1,13 @@
 package com.verdantgem.ledger.ui.components.miuix
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -12,6 +17,7 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -20,25 +26,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -75,19 +87,30 @@ import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
+import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.glassDialogSurface
+import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.layout.DialogMotion
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** The page backdrop shared by the navigation bar and Miuix overlay surfaces. */
 internal val LocalLedgerGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/** TopBar 专用的页面内容 Backdrop，仅由 [LedgerMiuixScaffold] 的 `topBar` 插槽注入以隔离录制层。 */
+internal val LocalLedgerGlassTopBarBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 /** Marks controls drawn inside a glass overlay so their own chrome stays translucent. */
 internal val LocalLedgerGlassControlsEnabled = compositionLocalOf { false }
@@ -124,6 +147,7 @@ fun LedgerMiuixScaffold(
         modifier = modifier,
         topBar = {
             CompositionLocalProvider(
+                LocalLedgerGlassTopBarBackdrop provides contentBackdrop,
                 LocalContentColor provides MiuixTheme.colorScheme.onBackground,
                 content = topBar,
             )
@@ -181,10 +205,58 @@ fun LedgerMiuixTopAppBar(
     // Material 3 call sites. Layout and painting are provided by Miuix itself.
     @Suppress("UNUSED_VARIABLE")
     val ignoredParameters = colors to windowInsets
+    val topBarBackdrop = LocalLedgerGlassTopBarBackdrop.current
     Box(
         modifier = modifier.fillMaxWidth(),
     ) {
-        if (largeTitleText != null) {
+        if (topBarBackdrop != null) {
+            if (largeTitleText != null) {
+                GlassTopAppBar(
+                    title = titleText ?: largeTitleText,
+                    largeTitle = largeTitleText,
+                    backdrop = topBarBackdrop,
+                    scrollBehavior = scrollBehavior,
+                    defaultWindowInsetsPadding = true,
+                    navigationIcon = navigationIcon ?: {},
+                    actions = actions,
+                )
+            } else if (titleText != null) {
+                GlassTopAppBar(
+                    title = titleText,
+                    expandable = false,
+                    backdrop = topBarBackdrop,
+                    scrollBehavior = scrollBehavior,
+                    defaultWindowInsetsPadding = true,
+                    navigationIcon = navigationIcon ?: {},
+                    actions = actions,
+                )
+            } else {
+                GlassTopAppBar(
+                    title = "",
+                    expandable = false,
+                    backdrop = topBarBackdrop,
+                    scrollBehavior = scrollBehavior,
+                    defaultWindowInsetsPadding = true,
+                    navigationIcon = navigationIcon ?: {},
+                    actions = actions,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(windowInsets)
+                        .height(56.dp)
+                        .padding(
+                            start = if (centerComposableTitle) 0.dp else {
+                                titleStartPadding ?: if (navigationIcon == null) 16.dp else 72.dp
+                            },
+                            end = if (centerComposableTitle) 0.dp else (titleEndPadding ?: 72.dp),
+                        ),
+                    contentAlignment = if (centerComposableTitle) Alignment.Center else Alignment.CenterStart,
+                ) {
+                    title()
+                }
+            }
+        } else if (largeTitleText != null) {
             // Miuix's TopAppBar owns the expanded title, collapsed title,
             // spring settling and nested-scroll offset. Do not reproduce those
             // states in the Ledger adapter.
@@ -442,7 +514,7 @@ private fun LedgerMiuixAlertDialogContent(
         ),
     )
     val bodyStyles = baseStyles.copy(
-        main = baseStyles.body1.copy(lineHeight = 21.sp),
+        main = baseStyles.body1.copy(lineHeight = 22.sp),
     )
     Column(modifier = Modifier.fillMaxWidth()) {
         if (icon != null) {
@@ -629,13 +701,20 @@ fun LedgerMiuixAlertDialog(
 }
 
 /**
- * Full-rounded floating overlay used for transient editing flows.
+ * 底部浮层统一封装：
+ * - 支持 RuntimeShader 且存在页面 [LocalLedgerGlassBackdrop] 时接入 Miuix 原生 [GlassBottomSheet]（支持下拉手势与渐进模糊标题栏）；
+ * - 否则降级为 [OverlayBottomSheet] 高对比实底抽屉。
  */
 @Composable
 fun LedgerMiuixFloatingSheet(
     show: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String? = null,
+    startAction: (@Composable () -> Unit)? = null,
+    endAction: (@Composable () -> Unit)? = null,
+    progressiveBlur: Boolean = false,
+    scrollOffset: (() -> Float)? = null,
     backgroundColor: Color = MiuixTheme.colorScheme.surface,
     enableWindowDim: Boolean = true,
     cornerRadius: Dp = HyperOs4Tokens.Shape.bottomSheet,
@@ -643,26 +722,64 @@ fun LedgerMiuixFloatingSheet(
         HyperOs4Tokens.Spacing.modalHorizontal,
         HyperOs4Tokens.Spacing.modalHorizontal,
     ),
+    insideMargin: DpSize = DpSize(0.dp, 0.dp),
     defaultWindowInsetsPadding: Boolean = true,
     renderInRootScaffold: Boolean = true,
     maxWidth: Dp = 640.dp,
-    content: @Composable () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
 ) {
-    LedgerMiuixDialog(
-        show = show,
-        onDismissRequest = onDismissRequest,
-        modifier = modifier,
-        backgroundColor = backgroundColor,
-        enableWindowDim = enableWindowDim,
-        outsideMargin = outsideMargin,
-        insideMargin = DpSize(0.dp, 0.dp),
-        defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-        renderInRootScaffold = renderInRootScaffold,
-        maxWidth = maxWidth,
-        largeScreen = false,
-        cornerRadius = cornerRadius,
-        content = content,
-    )
+    val glassBackdrop = LocalLedgerGlassBackdrop.current
+    if (glassBackdrop != null) {
+        GlassBottomSheet(
+            onDismissRequest = onDismissRequest,
+            show = show,
+            backdrop = glassBackdrop,
+            modifier = modifier,
+            enableWindowDim = enableWindowDim,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            renderInRootScaffold = renderInRootScaffold,
+            progressiveBlur = progressiveBlur,
+            title = title,
+            startAction = startAction,
+            endAction = endAction,
+            cornerRadius = cornerRadius,
+            sheetMaxWidth = maxWidth,
+            outsideMargin = outsideMargin,
+            insideMargin = insideMargin,
+            scrollOffset = scrollOffset,
+        ) { innerPadding ->
+            CompositionLocalProvider(
+                LocalContentColor provides MiuixTheme.colorScheme.onSurface,
+                LocalLedgerGlassControlsEnabled provides true,
+            ) {
+                content(innerPadding)
+            }
+        }
+    } else {
+        OverlayBottomSheet(
+            show = show,
+            modifier = modifier,
+            title = title,
+            startAction = startAction,
+            endAction = endAction,
+            backgroundColor = backgroundColor,
+            enableWindowDim = enableWindowDim,
+            cornerRadius = cornerRadius,
+            sheetMaxWidth = maxWidth,
+            onDismissRequest = onDismissRequest,
+            outsideMargin = outsideMargin,
+            insideMargin = insideMargin,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            renderInRootScaffold = renderInRootScaffold,
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides MiuixTheme.colorScheme.onSurface,
+                LocalLedgerGlassControlsEnabled provides false,
+            ) {
+                content(PaddingValues(0.dp))
+            }
+        }
+    }
 }
 
 /** Header for a detached floating overlay; actions stay inside the same shell. */
@@ -887,6 +1004,63 @@ fun LedgerMiuixCard(
                     content()
                 }
             },
+        )
+    }
+}
+
+/**
+ * 玻璃弹层/浮层内部使用的分组卡片容器：
+ * - 在玻璃上下文（`LocalLedgerGlassControlsEnabled`）中委托给 Miuix 原生 [GlassCard]；
+ * - 非玻璃降级环境回退至原生 [MiuixCard]。
+ */
+@Composable
+fun LedgerMiuixGlassCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = GlassCardDefaults.CornerRadius,
+    insideMargin: PaddingValues = PaddingValues(0.dp),
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val bridgedContent: @Composable ColumnScope.() -> Unit = {
+        CompositionLocalProvider(
+            LocalContentColor provides MiuixTheme.colorScheme.onSurface,
+        ) {
+            content()
+        }
+    }
+    if (LocalLedgerGlassControlsEnabled.current) {
+        if (onClick == null) {
+            GlassCard(
+                modifier = modifier,
+                cornerRadius = cornerRadius,
+                insideMargin = insideMargin,
+                content = bridgedContent,
+            )
+        } else {
+            GlassCard(
+                modifier = modifier,
+                cornerRadius = cornerRadius,
+                insideMargin = insideMargin,
+                showIndication = true,
+                onClick = onClick,
+                content = bridgedContent,
+            )
+        }
+    } else if (onClick == null) {
+        MiuixCard(
+            modifier = modifier,
+            cornerRadius = cornerRadius,
+            insideMargin = insideMargin,
+            content = bridgedContent,
+        )
+    } else {
+        MiuixCard(
+            modifier = modifier,
+            cornerRadius = cornerRadius,
+            insideMargin = insideMargin,
+            showIndication = true,
+            onClick = onClick,
+            content = bridgedContent,
         )
     }
 }
@@ -1176,7 +1350,7 @@ fun LedgerMiuixCompactTabRow(
  * 分段选择器统一封装：
  * - 支持 RuntimeShader 时接入 Miuix 原生 [GlassSegmentedTabRow]（使用独立未录制控件自身的 backdrop，避免页面与弹窗内自采样）；
  * - 不支持 RuntimeShader 时降级使用高对比配色的 [MiuixTabRowWithContour]；
- * - 当高度 ≤ 36.dp（紧凑分段器如支出/收入、日期/时间）时自动收缩内部字号至 `footnote1`（12.sp），防止窄宽截断。
+ * - 当高度 ≤ 30.dp（超紧凑分段器如统计页支出/收入）时固定收缩内部字号至 `11.sp`，高度 ≤ 36.dp（紧凑分段器如顶栏切换、日期/时间）时固定收缩至 `12.sp`（与全局 `footnote1` 解耦），防止窄宽截断。
  */
 @Composable
 fun LedgerMiuixTabRowWithContour(
@@ -1190,20 +1364,49 @@ fun LedgerMiuixTabRowWithContour(
     val selectedIndex = selectedTabIndex.coerceIn(tabs.indices)
     val insideGlassOverlay = LocalLedgerGlassControlsEnabled.current
     val baseTextStyles = MiuixTheme.textStyles
-    val scopedTextStyles = if (height <= 36.dp) {
-        baseTextStyles.copy(
-            subtitle = baseTextStyles.footnote1.copy(fontWeight = FontWeight.SemiBold),
-            body2 = baseTextStyles.footnote1,
-        )
-    } else {
-        baseTextStyles
+    val scopedTextStyles = when {
+        height <= 30.dp -> {
+            val ultraCompactTabStyle = baseTextStyles.footnote1.copy(fontSize = 11.sp, lineHeight = 14.sp)
+            baseTextStyles.copy(
+                subtitle = ultraCompactTabStyle.copy(fontWeight = FontWeight.SemiBold),
+                body2 = ultraCompactTabStyle,
+            )
+        }
+        height <= 36.dp -> {
+            val compactTabStyle = baseTextStyles.footnote1.copy(fontSize = 12.sp, lineHeight = 16.sp)
+            baseTextStyles.copy(
+                subtitle = compactTabStyle.copy(fontWeight = FontWeight.SemiBold),
+                body2 = compactTabStyle,
+            )
+        }
+        else -> baseTextStyles
     }
     MiuixTheme(
         colors = MiuixTheme.colorScheme,
         textStyles = scopedTextStyles,
     ) {
         Box(modifier = modifier) {
-            if (isRuntimeShaderSupported()) {
+            if (height <= 30.dp) {
+                val segmentBackdrop = if (isRuntimeShaderSupported()) {
+                    rememberLayerBackdrop(
+                        backgroundColor = if (insideGlassOverlay) {
+                            MiuixTheme.colorScheme.surface
+                        } else {
+                            MiuixTheme.colorScheme.background
+                        },
+                    )
+                } else {
+                    null
+                }
+                UltraCompactGlassSegmentedTabRow(
+                    tabs = tabs,
+                    selectedIndex = selectedIndex,
+                    onSelect = onTabSelected,
+                    backdrop = segmentBackdrop,
+                    insideGlassOverlay = insideGlassOverlay,
+                    height = height,
+                )
+            } else if (isRuntimeShaderSupported()) {
                 val segmentBackdrop = rememberLayerBackdrop(
                     backgroundColor = if (insideGlassOverlay) {
                         MiuixTheme.colorScheme.surface
@@ -1243,6 +1446,93 @@ fun LedgerMiuixTabRowWithContour(
                         selectedContentColor = MiuixTheme.colorScheme.onSurface,
                     ),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 超紧凑玻璃分段切换（绕过 [GlassSegmentedTabRow] 固定 `78.dp` 水平开销，使窄宽下仍保留完整标签与滑动指示器）。
+ */
+@Composable
+private fun UltraCompactGlassSegmentedTabRow(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    backdrop: LayerBackdrop?,
+    insideGlassOverlay: Boolean,
+    height: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val pillModifier = if (backdrop != null) {
+        val pillShape = GlassSegmentedTabRowDefaults.shape(height)
+        val pillStroke = GlassTabRowDefaults.stroke()
+        Modifier.glassPanel(
+            backdrop = backdrop,
+            shape = pillShape,
+            material = GlassTabRowDefaults.material(),
+            stroke = { pillStroke },
+        )
+    } else {
+        Modifier
+    }
+    val trackColor = MiuixTheme.colorScheme.surfaceVariant.copy(
+        alpha = if (insideGlassOverlay) 0.55f else 1f,
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .then(pillModifier)
+            .clip(CircleShape)
+            .background(trackColor)
+            .padding(3.dp),
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val segmentWidth = maxWidth / tabs.size
+            val indicatorOffset by animateDpAsState(
+                targetValue = segmentWidth * selectedIndex,
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                label = "ultraCompactTabOffset",
+            )
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.surface),
+            )
+            Row(modifier = Modifier.fillMaxSize()) {
+                tabs.forEachIndexed { index, label ->
+                    val isSelected = index == selectedIndex
+                    val interactionSource = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { if (!isSelected) onSelect(index) },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MiuixText(
+                            text = label,
+                            style = MiuixTheme.textStyles.footnote1.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) {
+                                MiuixTheme.colorScheme.onSurface
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceSecondary
+                            },
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }

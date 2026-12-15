@@ -47,6 +47,7 @@ import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as MiuixCard
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixGlassCard
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixListItem as ListItem
@@ -437,11 +438,10 @@ private fun CategoryBudgetPickerDialog(
             if (categories.isEmpty()) {
                 Text("所有一级支出分类都已设置预算。", color = LedgerUiTheme.colorScheme.outline)
             } else {
-                Surface(
+                LedgerMiuixGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 360.dp),
-                    color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                     cornerRadius = d.radiusMd,
                 ) {
                     Column(
