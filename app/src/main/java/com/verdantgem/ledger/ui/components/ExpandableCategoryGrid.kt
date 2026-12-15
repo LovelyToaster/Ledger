@@ -8,35 +8,48 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import top.yukonga.miuix.kmp.basic.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.data.model.Category
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRowWithContour
 import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
+import com.verdantgem.ledger.ui.theme.LedgerUiTheme
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 可展开的类别网格选择器——与 AddRecordScreen 使用相同的交互模型。
+ * 可展开的类别网格选择器——供 [AddRecordScreen] 与快速记账选类弹窗共用。
  *
  * 所有父类别统一显示为等大网格项（默认 4 列）：
  * - 有子类别的父类别：点击展开/收起子类别区域
  * - 无子类别的父类别（仅大类）：点击直接选中
- *
- * 调用方负责管理 isIncome 状态（外部传入）。
  */
 @Composable
 fun ExpandableCategoryGrid(
@@ -49,6 +62,12 @@ fun ExpandableCategoryGrid(
     showIncomeToggle: Boolean = true,
     gridColumns: Int = 4,
     maxHeight: Dp? = null,
+    useVerticalScroll: Boolean = true,
+    expandedParent: String? = null,
+    onExpandedParentChange: ((String) -> Unit)? = null,
+    onParentDirectSelect: ((Category) -> Unit)? = null,
+    onParentExpandToggle: ((Category, Boolean) -> Unit)? = null,
+    emptyContent: (@Composable () -> Unit)? = null,
 ) {
     val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     val currentCategories = remember(categories, isIncome) {
@@ -57,7 +76,15 @@ fun ExpandableCategoryGrid(
     val parentCategories = remember(currentCategories) {
         currentCategories.filter { it.parentName == null }
     }
-    var expandedParent by remember { mutableStateOf("") }
+    var internalExpandedParent by remember { mutableStateOf("") }
+    val activeExpandedParent = expandedParent ?: internalExpandedParent
+    val setExpandedParent: (String) -> Unit = { next ->
+        if (onExpandedParentChange != null) {
+            onExpandedParentChange(next)
+        } else {
+            internalExpandedParent = next
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (showIncomeToggle && onIsIncomeChange != null) {
@@ -66,46 +93,74 @@ fun ExpandableCategoryGrid(
                 selectedTabIndex = if (isIncome) 1 else 0,
                 onTabSelected = { onIsIncomeChange(it == 1) },
                 modifier = Modifier
-                    .width(120.dp)
+                    .width(136.dp)
                     .align(Alignment.CenterHorizontally),
                 height = 32.dp,
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        val scrollModifier = if (maxHeight != null) {
-            Modifier.heightIn(max = maxHeight)
-        } else {
-            Modifier
+        if (parentCategories.isEmpty()) {
+            if (emptyContent != null) {
+                emptyContent()
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "暂无分类",
+                        style = MiuixTheme.textStyles.body2,
+                        color = LedgerUiTheme.colorScheme.outline,
+                    )
+                }
+            }
+            return@Column
         }
+
+        val containerModifier = Modifier
+            .fillMaxWidth()
+            .let { base -> if (maxHeight != null) base.heightIn(max = maxHeight) else base }
+            .let { base -> if (useVerticalScroll) base.verticalScroll(rememberScrollState()) else base }
 
         Column(
-            modifier = scrollModifier.verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = containerModifier,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val parentChunked = parentCategories.chunked(gridColumns)
             parentChunked.forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     row.forEach { parent ->
-                        val subs = currentCategories.filter { it.parentName == parent.name }
+                        val subs = remember(currentCategories, parent.name) {
+                            currentCategories.filter { it.parentName == parent.name }
+                        }
                         val hasSelectedSub = subs.any { it.name == selectedCategoryName }
                         Box(modifier = Modifier.weight(1f)) {
-                            CategoryItem(
+                            CategoryGridTile(
                                 label = parent.name,
-                                isSelected = expandedParent == parent.name ||
+                                isSelected = activeExpandedParent == parent.name ||
                                     hasSelectedSub ||
                                     (subs.isEmpty() && selectedCategoryName == parent.name),
                                 onClick = {
                                     if (subs.isNotEmpty()) {
-                                        expandedParent = if (expandedParent == parent.name) "" else parent.name
+                                        val isExpanding = activeExpandedParent != parent.name
+                                        val nextParent = if (isExpanding) parent.name else ""
+                                        setExpandedParent(nextParent)
+                                        onParentExpandToggle?.invoke(parent, isExpanding)
                                     } else {
-                                        onCategoryClick(parent.name)
+                                        if (onParentDirectSelect != null) {
+                                            onParentDirectSelect(parent)
+                                        } else {
+                                            onCategoryClick(parent.name)
+                                        }
                                     }
                                 },
-                                icon = parent.icon
+                                icon = parent.icon,
                             )
                         }
                     }
@@ -114,10 +169,13 @@ fun ExpandableCategoryGrid(
                     }
                 }
 
-                val expandedInRow = row.firstOrNull { it.name == expandedParent }
+                val expandedInRow = row.firstOrNull { it.name == activeExpandedParent }
                 val subs = remember(expandedInRow, currentCategories) {
-                    if (expandedInRow != null) currentCategories.filter { it.parentName == expandedInRow.name }
-                    else emptyList()
+                    if (expandedInRow != null) {
+                        currentCategories.filter { it.parentName == expandedInRow.name }
+                    } else {
+                        emptyList()
+                    }
                 }
                 // 记住最后一次非空子类别，收起动画期间内容不消失
                 var displaySubs by remember { mutableStateOf(subs) }
@@ -125,34 +183,36 @@ fun ExpandableCategoryGrid(
                 AnimatedVisibility(
                     visible = subs.isNotEmpty(),
                     enter = expandVertically(tween(250, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
-                    exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(120))
+                    exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(120)),
                 ) {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
+                            .padding(top = 2.dp),
                         shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
-                        color = MiuixTheme.colorScheme.surfaceContainer.copy(
-                            alpha = if (glassControlsEnabled) 0.58f else 0.72f,
-                        ),
+                        color = if (glassControlsEnabled) {
+                            MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.56f)
+                        } else {
+                            MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        },
                     ) {
                         Column(
-                            modifier = Modifier.padding(vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             val subChunked = displaySubs.chunked(gridColumns)
                             subChunked.forEach { subRow ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     subRow.forEach { sub ->
                                         Box(modifier = Modifier.weight(1f)) {
-                                            CategoryItem(
+                                            CategoryGridTile(
                                                 label = sub.name,
                                                 isSelected = selectedCategoryName == sub.name,
                                                 onClick = { onCategoryClick(sub.name) },
-                                                icon = sub.icon
+                                                icon = sub.icon,
                                             )
                                         }
                                     }
@@ -169,61 +229,82 @@ fun ExpandableCategoryGrid(
     }
 }
 
+/** 统一分类宫格单项瓦片：清晰选中态边框与主色图标容器，遵循校准后的 footnote2 排版。 */
 @Composable
-private fun CategoryItem(label: String, isSelected: Boolean, onClick: () -> Unit, icon: String = "default_icon") {
+fun CategoryGridTile(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: String = "default_icon",
+) {
     val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     val itemBackground by animateColorAsState(
         targetValue = if (isSelected) {
-            MiuixTheme.colorScheme.surfaceVariant.copy(
-                alpha = if (glassControlsEnabled) 0.64f else HyperOs4Tokens.Surface.selectedItemAlpha,
+            LedgerUiTheme.colorScheme.primaryContainer.copy(
+                alpha = if (glassControlsEnabled) 0.52f else 0.45f,
             )
         } else {
             Color.Transparent
         },
         animationSpec = tween(150),
-        label = "catItemBg"
+        label = "catTileBg",
     )
     val iconTint by animateColorAsState(
-        targetValue = if (isSelected) MiuixTheme.colorScheme.onSurfaceContainer else MiuixTheme.colorScheme.onSurfaceSecondary,
+        targetValue = if (isSelected) {
+            LedgerUiTheme.colorScheme.onPrimary
+        } else {
+            LedgerUiTheme.colorScheme.onSurfaceVariant
+        },
         animationSpec = tween(150),
-        label = "catIconTint"
+        label = "catTileIconTint",
     )
     val iconContainer by animateColorAsState(
         targetValue = if (isSelected) {
-            MiuixTheme.colorScheme.surfaceContainer.copy(
-                alpha = if (glassControlsEnabled) 0.72f else 1f,
-            )
+            LedgerUiTheme.colorScheme.primary
         } else {
-            MiuixTheme.colorScheme.surfaceVariant.copy(
-                alpha = if (glassControlsEnabled) 0.38f else 1f,
+            LedgerUiTheme.colorScheme.surfaceVariant.copy(
+                alpha = if (glassControlsEnabled) 0.48f else 1f,
             )
         },
         animationSpec = tween(150),
-        label = "catIconContainer"
+        label = "catTileIconContainer",
     )
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
+        shape = RoundedCornerShape(14.dp),
         color = itemBackground,
-        modifier = Modifier.fillMaxWidth()
+        border = if (isSelected) {
+            BorderStroke(1.dp, LedgerUiTheme.colorScheme.primary.copy(alpha = 0.45f))
+        } else {
+            null
+        },
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(8.dp)
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
         ) {
             CategoryIcon(
                 icon = icon,
                 name = label,
-                size = 44.dp,
+                size = 42.dp,
                 tint = iconTint,
-                containerColor = iconContainer
+                containerColor = iconContainer,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                label,
-                fontSize = 11.sp,
+                text = label,
+                style = MiuixTheme.textStyles.footnote2,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                color = if (isSelected) MiuixTheme.colorScheme.onSurfaceContainer else MiuixTheme.colorScheme.onSurface
+                color = if (isSelected) {
+                    LedgerUiTheme.colorScheme.primary
+                } else {
+                    LedgerUiTheme.colorScheme.onSurface
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }

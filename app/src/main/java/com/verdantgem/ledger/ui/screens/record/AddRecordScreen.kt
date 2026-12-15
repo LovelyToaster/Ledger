@@ -4,16 +4,27 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -22,7 +33,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,27 +50,33 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.verdantgem.ledger.domain.matcher.BrandMatcher
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.DateTimePickerDialog
+import com.verdantgem.ledger.ui.components.ExpandableCategoryGrid
 import com.verdantgem.ledger.ui.components.NoteSuggestionPanel
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRowWithContour
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixVerticalDivider as VerticalDivider
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
+import com.verdantgem.ledger.ui.theme.tabularNumbers
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -60,6 +85,28 @@ import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+private fun formatCompactBillDateTime(millis: Long): String {
+    val target = Calendar.getInstance().apply { timeInMillis = millis }
+    val now = Calendar.getInstance()
+    val timePart = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
+    val sameYear = target.get(Calendar.YEAR) == now.get(Calendar.YEAR)
+    val sameDay = sameYear && target.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
+    if (sameDay) return "今天 $timePart"
+    val yesterday = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+    val isYesterday = target.get(Calendar.YEAR) == yesterday.get(Calendar.YEAR) &&
+        target.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR)
+    if (isYesterday) return "昨天 $timePart"
+    return if (sameYear) {
+        SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
+    } else {
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -71,7 +118,6 @@ fun AddRecordScreen(
     val allCategories by viewModel.allCategories.collectAsState()
     val allBrandMappings by viewModel.allBrandMappings.collectAsState()
     val noteSuggestions by viewModel.noteSuggestions.collectAsState()
-    // 当前版本只校准手机布局；暂不引入窗口宽度分支。
     val gridColumns = 4
     var isIncome by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("0.00") }
@@ -114,10 +160,6 @@ fun AddRecordScreen(
         allCategories.filter { it.isIncome == isIncome }
     }
 
-    val parentCategories = remember(currentCategories) {
-        currentCategories.filter { it.parentName == null }
-    }
-
     var selectedSub by remember { mutableStateOf("") }
     var expandedParent by remember { mutableStateOf("") }
     var billDate by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -136,6 +178,20 @@ fun AddRecordScreen(
                 expandedParent = noteMatchedCategory.parentName
             }
         }
+    }
+
+    val selectedCategory = remember(currentCategories, selectedSub) {
+        currentCategories.firstOrNull { it.name == selectedSub }
+    }
+    val selectedCategoryLabel = remember(selectedCategory, selectedSub) {
+        when {
+            selectedCategory == null -> "请选择分类"
+            selectedCategory.parentName != null -> "${selectedCategory.parentName}-${selectedCategory.name}"
+            else -> selectedCategory.name
+        }
+    }
+    val formattedBillTime = remember(billDate) {
+        formatCompactBillDateTime(billDate)
     }
 
     fun save() {
@@ -189,13 +245,13 @@ fun AddRecordScreen(
     // 不恢复会改变 IME 行为的 Scaffold padding。
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = LedgerUiTheme.colorScheme.surface,
+        containerColor = LedgerUiTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { _ ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(LedgerUiTheme.colorScheme.surface)
+                .background(LedgerUiTheme.colorScheme.background)
                 .padding(bottom = imeBottomDp),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -206,9 +262,17 @@ fun AddRecordScreen(
                         LedgerMiuixTabRowWithContour(
                             tabs = listOf("支出", "收入"),
                             selectedTabIndex = if (isIncome) 1 else 0,
-                            onTabSelected = { isIncome = it == 1 },
+                            onTabSelected = { index ->
+                                val nextIncome = index == 1
+                                if (nextIncome != isIncome) {
+                                    userTouchedCategory = true
+                                    isIncome = nextIncome
+                                    expandedParent = ""
+                                    selectedSub = ""
+                                }
+                            },
                             modifier = Modifier.width(136.dp),
-                            height = 32.dp,
+                            height = 34.dp,
                         )
                     },
                     navigationIcon = {
@@ -220,26 +284,11 @@ fun AddRecordScreen(
                         }
                     },
                     actions = {
-                        Surface(
+                        TextButton(
+                            text = "编辑",
                             onClick = onNavigateToCategoryEdit,
-                            color = Color.Transparent,
-                            cornerRadius = 12.dp,
-                            modifier = Modifier
-                                .width(72.dp)
-                                .height(40.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    "编辑",
-                                    color = LedgerUiTheme.colorScheme.primary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        )
                     },
                 )
 
@@ -248,103 +297,52 @@ fun AddRecordScreen(
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    if (parentCategories.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(200.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("暂无类别，点击右上角编辑", color = LedgerUiTheme.colorScheme.outline, fontSize = 14.sp)
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            val parentChunked = parentCategories.chunked(gridColumns)
-                            parentChunked.forEach { row ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = HyperOs4Tokens.Shape.card,
+                    ) {
+                        ExpandableCategoryGrid(
+                            categories = allCategories,
+                            selectedCategoryName = selectedSub,
+                            onCategoryClick = { subName ->
+                                userTouchedCategory = true
+                                selectedSub = subName
+                            },
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                            isIncome = isIncome,
+                            showIncomeToggle = false,
+                            gridColumns = gridColumns,
+                            useVerticalScroll = false,
+                            expandedParent = expandedParent,
+                            onExpandedParentChange = { expandedParent = it },
+                            onParentDirectSelect = { parent ->
+                                userTouchedCategory = true
+                                expandedParent = ""
+                                selectedSub = parent.name
+                            },
+                            onParentExpandToggle = { parent, isExpanding ->
+                                userTouchedCategory = true
+                                if (isExpanding && currentCategories.none { it.parentName == parent.name && it.name == selectedSub }) {
+                                    selectedSub = ""
+                                }
+                            },
+                            emptyContent = {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(180.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    row.forEach { parent ->
-                                        val subs = currentCategories.filter { it.parentName == parent.name }
-                                        val hasSelectedSub = subs.any { it.name == selectedSub }
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            CategoryItem(
-                                                label = parent.name,
-                                                isSelected = expandedParent == parent.name || hasSelectedSub,
-                                                onClick = {
-                                                    userTouchedCategory = true
-                                                    if (subs.isNotEmpty()) {
-                                                        if (expandedParent != parent.name) selectedSub = ""
-                                                        expandedParent = if (expandedParent == parent.name) "" else parent.name
-                                                    } else {
-                                                        selectedSub = parent.name
-                                                    }
-                                                },
-                                                icon = parent.icon,
-                                            )
-                                        }
-                                    }
-                                    repeat(gridColumns - row.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
+                                    Text(
+                                        text = "暂无类别，点击右上角编辑",
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = LedgerUiTheme.colorScheme.outline,
+                                    )
                                 }
-                                val expandedInRow = row.firstOrNull { it.name == expandedParent }
-                                val subs = remember(expandedInRow, currentCategories) {
-                                    if (expandedInRow != null) currentCategories.filter { it.parentName == expandedInRow.name }
-                                    else emptyList()
-                                }
-                                // 记住最后一次非空子类别，收起动画期间内容不消失
-                                var displaySubs by remember { mutableStateOf(subs) }
-                                if (subs.isNotEmpty()) displaySubs = subs
-                                AnimatedVisibility(
-                                    visible = subs.isNotEmpty(),
-                                    enter = expandVertically(tween(250, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
-                                    exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(120)),
-                                ) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 4.dp),
-                                        shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
-                                        color = LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(vertical = 12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            val subChunked = displaySubs.chunked(gridColumns)
-                                            subChunked.forEach { subRow ->
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                ) {
-                                                    subRow.forEach { sub ->
-                                                        Box(modifier = Modifier.weight(1f)) {
-                                                            CategoryItem(
-                                                                label = sub.name,
-                                                                isSelected = selectedSub == sub.name,
-                                                                onClick = { userTouchedCategory = true; selectedSub = sub.name },
-                                                                icon = sub.icon,
-                                                            )
-                                                        }
-                                                    }
-                                                    repeat(gridColumns - subRow.size) {
-                                                        Spacer(modifier = Modifier.weight(1f))
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                            },
+                        )
                     }
                 }
 
@@ -355,97 +353,167 @@ fun AddRecordScreen(
                     },
                     modifier = Modifier
                         .padding(horizontal = 12.dp)
-                        .padding(bottom = 4.dp),
+                        .padding(bottom = 6.dp),
                 )
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    // 备注栏与数字键盘属于同一个底部输入面板；不再让上圆角
-                    // 把页面底色从左右两侧露出来。
-                    shape = RoundedCornerShape(0.dp),
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                     color = LedgerUiTheme.colorScheme.surface,
+                    border = BorderStroke(0.5.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f)),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { showDatePicker = true }) {
-                            Icon(
-                                Icons.Default.CalendarToday,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = LedgerUiTheme.colorScheme.onSurfaceVariant,
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // 状态与金额汇总栏：清晰展示已选分类、具体账单日期时间与大号等宽金额
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (selectedCategory != null) {
+                                        LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                    } else {
+                                        LedgerUiTheme.colorScheme.surfaceVariant
+                                    },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CategoryIcon(
+                                            icon = selectedCategory?.icon ?: "default_icon",
+                                            name = selectedCategory?.name ?: "类",
+                                            size = 18.dp,
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = selectedCategoryLabel,
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (selectedCategory != null) {
+                                                LedgerUiTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                LedgerUiTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = { showDatePicker = true },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = LedgerUiTheme.colorScheme.surfaceVariant,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CalendarToday,
+                                            contentDescription = "选择账单日期时间",
+                                            modifier = Modifier.size(14.dp),
+                                            tint = LedgerUiTheme.colorScheme.primary,
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = formattedBillTime,
+                                            style = MiuixTheme.textStyles.footnote1.tabularNumbers(),
+                                            color = LedgerUiTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = "¥$amount",
+                                style = MiuixTheme.textStyles.title2.tabularNumbers(),
+                                fontWeight = FontWeight.Bold,
+                                color = if (isIncome) {
+                                    LedgerUiTheme.ledgerColors.income
+                                } else {
+                                    LedgerUiTheme.colorScheme.primary
+                                },
+                                modifier = Modifier.widthIn(min = 84.dp),
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
                             )
                         }
+
+                        // 独立备注输入框
                         TextField(
                             state = noteState,
-                            placeholder = { Text("备注", fontSize = 14.sp) },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                        )
-                        VerticalDivider(
-                            modifier = Modifier
-                                .height(20.dp)
-                                .padding(horizontal = 6.dp),
-                        )
-                        Text(
-                            text = amount,
-                            style = MiuixTheme.textStyles.title2,
-                            fontWeight = FontWeight.Bold,
-                            color = LedgerUiTheme.colorScheme.primary,
-                            modifier = Modifier.widthIn(min = 80.dp),
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(actualKeyboardDp)
-                        .alpha(keyboardAlpha)
-                        .clipToBounds(),
-                ) {
-                    Surface(
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp,
-                        // 键盘区域与按键统一使用 surface，避免数字区、底部白条
-                        // 和左右圆角外露出多层灰色背景。
-                        shape = RoundedCornerShape(0.dp),
-                        color = LedgerUiTheme.colorScheme.surface,
-                        // 占满 customKeyboardHeight，避免键盘内容结束后把
-                        // 页面 surface 露在系统导航栏下方。
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(customKeyboardHeight)
-                            .align(Alignment.TopCenter),
-                    ) {
-                        Column {
-                            CompactNumberKeyboard(
-                                onNumberClick = { num ->
-                                    when {
-                                        amount == "0.00" && num == "." -> amount = "0."
-                                        amount == "0.00" && num == "0" -> return@CompactNumberKeyboard
-                                        amount == "0.00" -> amount = num
-                                        amount.contains(".") && amount.substringAfter(".").length >= 2 -> return@CompactNumberKeyboard
-                                        num == "." && amount.contains(".") -> return@CompactNumberKeyboard
-                                        else -> amount += num
-                                    }
-                                },
-                                onDeleteClick = {
-                                    if (amount.length > 1) amount = amount.dropLast(1)
-                                    else amount = "0.00"
-                                },
-                                onDoneClick = { save() },
-                            )
-                            if (navBarPx > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(navBarDp)
-                                        .background(LedgerUiTheme.colorScheme.surface),
+                            placeholder = {
+                                Text(
+                                    text = "添加备注（支持品牌/关键词自动匹配）",
+                                    style = MiuixTheme.textStyles.body2,
                                 )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 8.dp),
+                            singleLine = true,
+                            textStyle = MiuixTheme.textStyles.body1,
+                        )
+
+                        HorizontalDivider(thickness = 0.5.dp)
+
+                        // 自定义数字键盘：严格保留 IME 绝对值相减零跳动模型与底部留空位
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(actualKeyboardDp)
+                                .alpha(keyboardAlpha)
+                                .clipToBounds(),
+                        ) {
+                            Surface(
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                                shape = RoundedCornerShape(0.dp),
+                                color = LedgerUiTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(customKeyboardHeight)
+                                    .align(Alignment.TopCenter),
+                            ) {
+                                Column {
+                                    CompactNumberKeyboard(
+                                        onNumberClick = { num ->
+                                            when {
+                                                amount == "0.00" && num == "." -> amount = "0."
+                                                amount == "0.00" && num == "0" -> return@CompactNumberKeyboard
+                                                amount == "0.00" -> amount = num
+                                                amount.contains(".") && amount.substringAfter(".").length >= 2 -> return@CompactNumberKeyboard
+                                                num == "." && amount.contains(".") -> return@CompactNumberKeyboard
+                                                else -> amount += num
+                                            }
+                                        },
+                                        onDeleteClick = {
+                                            if (amount.length > 1) amount = amount.dropLast(1)
+                                            else amount = "0.00"
+                                        },
+                                        onDoneClick = { save() },
+                                    )
+                                    if (navBarPx > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(navBarDp)
+                                                .background(LedgerUiTheme.colorScheme.surface),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -457,56 +525,6 @@ fun AddRecordScreen(
                 initialDate = billDate,
                 onConfirm = { billDate = it; showDatePicker = false },
                 onDismiss = { showDatePicker = false },
-            )
-        }
-    }
-}
-
-@Composable
-fun CategoryItem(
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    icon: String = "default_icon",
-) {
-    val itemBackground by animateColorAsState(
-        targetValue = if (isSelected) LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
-        animationSpec = tween(150),
-        label = "catItemBg",
-    )
-    val iconTint by animateColorAsState(
-        targetValue = if (isSelected) LedgerUiTheme.colorScheme.onPrimary else LedgerUiTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(150),
-        label = "catIconTint",
-    )
-    val iconContainer by animateColorAsState(
-        targetValue = if (isSelected) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.surfaceVariant,
-        animationSpec = tween(150),
-        label = "catIconContainer",
-    )
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = itemBackground,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(8.dp),
-        ) {
-            CategoryIcon(
-                icon = icon,
-                name = label,
-                size = 44.dp,
-                tint = iconTint,
-                containerColor = iconContainer,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                label,
-                fontSize = 11.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                color = if (isSelected) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.onSurface,
             )
         }
     }
@@ -528,7 +546,7 @@ fun CompactNumberKeyboard(
         modifier = Modifier
             .fillMaxWidth()
             .height(260.dp)
-            .padding(start = 8.dp, end = 8.dp, bottom = 12.dp, top = 4.dp),
+            .padding(start = 8.dp, end = 8.dp, bottom = 12.dp, top = 6.dp),
     ) {
         Column(modifier = Modifier.weight(3f)) {
             keys.forEach { row ->
@@ -554,14 +572,18 @@ fun CompactNumberKeyboard(
                 contentDescription = "删除",
                 onClick = onDeleteClick,
             )
+            val haptic = LocalHapticFeedback.current
             Surface(
                 modifier = Modifier
                     .weight(3f)
                     .fillMaxWidth()
-                    .padding(6.dp),
+                    .padding(4.dp),
                 shape = RoundedCornerShape(16.dp),
                 color = LedgerUiTheme.colorScheme.primary,
-                onClick = onDoneClick,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onDoneClick()
+                },
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -571,7 +593,7 @@ fun CompactNumberKeyboard(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                         contentDescription = "确定",
                         tint = LedgerUiTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(30.dp),
                     )
                 }
             }
@@ -604,11 +626,15 @@ private fun KeyButton(
     contentDescription: String? = text,
     onClick: () -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
     Surface(
-        modifier = modifier.padding(6.dp),
+        modifier = modifier.padding(4.dp),
         shape = RoundedCornerShape(12.dp),
-        color = LedgerUiTheme.colorScheme.surface,
-        onClick = onClick,
+        color = LedgerUiTheme.colorScheme.surfaceVariant,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
         tonalElevation = 0.dp,
     ) {
         Box(
@@ -616,9 +642,19 @@ private fun KeyButton(
             contentAlignment = Alignment.Center,
         ) {
             if (painter != null) {
-                Icon(painter = painter, contentDescription = contentDescription, modifier = Modifier.size(22.dp))
+                Icon(
+                    painter = painter,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.size(22.dp),
+                    tint = LedgerUiTheme.colorScheme.onSurface,
+                )
             } else if (text != null) {
-                Text(text, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    text = text,
+                    style = MiuixTheme.textStyles.title3.tabularNumbers(),
+                    fontWeight = FontWeight.Medium,
+                    color = LedgerUiTheme.colorScheme.onSurface,
+                )
             }
         }
     }

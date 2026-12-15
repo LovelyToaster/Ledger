@@ -2,6 +2,7 @@ package com.verdantgem.ledger.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -75,9 +76,10 @@ fun NoteSuggestionPanel(
                 .clip(panelShape),
             shape = panelShape,
             color = MiuixTheme.colorScheme.surfaceContainer.copy(
-                alpha = if (glassControlsEnabled) 0.90f else 1f,
+                alpha = if (glassControlsEnabled) 0.92f else 1f,
             ),
-            shadowElevation = 0.dp,
+            border = BorderStroke(0.75.dp, MiuixTheme.colorScheme.dividerLine),
+            shadowElevation = if (glassControlsEnabled) 0.dp else 2.dp,
         ) {
             Column {
                 Row(
@@ -120,7 +122,7 @@ fun NoteSuggestionPanel(
                                     modifier = Modifier.fillMaxWidth(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = MiuixTheme.textStyles.body1
+                                    style = MiuixTheme.textStyles.body2,
                                 )
                             }
                         }
