@@ -39,6 +39,7 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
+import com.verdantgem.ledger.ui.theme.tabularNumbers
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -98,21 +99,15 @@ fun DatabaseHealthScreen(
                         "数据不会立即物理清除，修复结果会写入同步日志。建议先完成一次数据库备份。",
                 )
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showRepairConfirm = false
-                        viewModel.repairDuplicates()
-                    },
-                    enabled = !isRepairing,
-                ) { Text("确认修复") }
+            confirmText = "确认修复",
+            onConfirm = {
+                showRepairConfirm = false
+                viewModel.repairDuplicates()
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { showRepairConfirm = false },
-                    enabled = !isRepairing,
-                ) { Text("取消") }
-            },
+            dismissText = "取消",
+            onDismissClick = { showRepairConfirm = false },
+            confirmEnabled = !isRepairing,
+            confirmDestructive = true,
         )
 
         AlertDialog(
@@ -120,9 +115,9 @@ fun DatabaseHealthScreen(
             onDismissRequest = { viewModel.clearMessage() },
             title = { Text(if (messageIsError) "数据库检查失败" else "数据库检查") },
             text = { Text(message ?: "") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.clearMessage() }) { Text("确定") }
-            },
+            confirmText = "确定",
+            onConfirm = { viewModel.clearMessage() },
+            dismissText = null,
         )
 
         when {
@@ -298,7 +293,7 @@ private fun DuplicateGroupCard(
         Column(Modifier.padding(16.dp)) {
             Text(
                 "¥${String.format(Locale.US, "%.2f", kept.amount)} · ${kept.categoryName}",
-                style = MiuixTheme.textStyles.title4,
+                style = MiuixTheme.textStyles.title4.tabularNumbers(),
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(4.dp))

@@ -58,6 +58,7 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as Outline
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 import com.verdantgem.ledger.ui.theme.dimens
+import com.verdantgem.ledger.ui.theme.tabularNumbers
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -237,19 +238,16 @@ fun BudgetEditScreen(
                 onDismissRequest = { deleteTarget = null },
                 title = { Text("删除分类预算？") },
                 text = { Text("删除后不会删除账单记录，只会停止统计该分类预算。") },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            scope.launch {
-                                deleteTarget?.let { budget -> viewModel.clearBudget(budget).join() }
-                                deleteTarget = null
-                            }
-                        },
-                    ) { Text("删除", color = LedgerUiTheme.colorScheme.error) }
+                confirmText = "删除",
+                onConfirm = {
+                    scope.launch {
+                        deleteTarget?.let { budget -> viewModel.clearBudget(budget).join() }
+                        deleteTarget = null
+                    }
                 },
-                dismissButton = {
-                    TextButton(onClick = { deleteTarget = null }) { Text("取消") }
-                },
+                dismissText = "取消",
+                onDismissClick = { deleteTarget = null },
+                confirmDestructive = true,
             )
         }
     }
@@ -295,7 +293,7 @@ private fun OverallBudgetCard(
             } else {
                 Text(
                     "¥${formatMoney(budget.monthlyAmount)} / 月",
-                    style = MiuixTheme.textStyles.title3,
+                    style = MiuixTheme.textStyles.title3.tabularNumbers(),
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(modifier = Modifier.height(d.spacingSm))
@@ -315,7 +313,7 @@ private fun OverallBudgetCard(
                     } else {
                         "本月已支出 ¥${formatMoney(spent)} · 超支 ¥${formatMoney(spent - amount)}"
                     },
-                    style = MiuixTheme.textStyles.body2,
+                    style = MiuixTheme.textStyles.body2.tabularNumbers(),
                     color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.outline,
                 )
             }
@@ -377,10 +375,10 @@ private fun CategoryBudgetManagementCard(
                 )
                 Spacer(modifier = Modifier.width(d.spacingSm))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(categoryName, fontWeight = FontWeight.SemiBold)
+                    Text(categoryName, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.SemiBold)
                     Text(
                         "¥${formatMoney(amount)} / 月",
-                        style = MiuixTheme.textStyles.body2,
+                        style = MiuixTheme.textStyles.body2.tabularNumbers(),
                         color = LedgerUiTheme.colorScheme.outline,
                     )
                 }
@@ -415,7 +413,7 @@ private fun CategoryBudgetManagementCard(
                 } else {
                     "已用 ${formatMoney(spent)} · 超支 ${formatMoney(spent - amount)}"
                 },
-                style = MiuixTheme.textStyles.body2,
+                style = MiuixTheme.textStyles.body2.tabularNumbers(),
                 color = if (spent > amount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.outline,
             )
         }
@@ -470,7 +468,9 @@ private fun CategoryBudgetPickerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmText = "取消",
+        onConfirm = onDismiss,
+        dismissText = null,
     )
 }
 
@@ -523,18 +523,16 @@ private fun BudgetAmountDialog(
                 supportingText = error?.let { message -> { Text(message) } },
             )
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val amount = amountState.text.toString().toDoubleOrNull()
-                    if (amount == null || amount <= 0) {
-                        error = "请输入大于 0 的预算金额"
-                    } else {
-                        onSave(amount)
-                    }
-                },
-            ) { Text("保存") }
+        confirmText = "保存",
+        onConfirm = {
+            val amount = amountState.text.toString().toDoubleOrNull()
+            if (amount == null || amount <= 0) {
+                error = "请输入大于 0 的预算金额"
+            } else {
+                onSave(amount)
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissText = "取消",
+        onDismissClick = onDismiss,
     )
 }

@@ -79,11 +79,9 @@ fun ImportExportScreen(
                     if ((result?.skippedCount ?: 0) > 0) "\n跳过 ${result?.skippedCount ?: 0} 条（分类不匹配）" else "",
             )
         },
-        confirmButton = {
-            TextButton(onClick = { viewModel.reset() }) {
-                Text("确定")
-            }
-        },
+        confirmText = "确定",
+        onConfirm = { viewModel.reset() },
+        dismissText = null,
     )
 
     // 错误弹窗
@@ -92,11 +90,9 @@ fun ImportExportScreen(
         onDismissRequest = { viewModel.reset() },
         title = { Text(if (restoreSuccess) "还原完成" else "操作失败") },
         text = { Text(error ?: "") },
-        confirmButton = {
-            TextButton(onClick = { viewModel.reset() }) {
-                Text("确定")
-            }
-        },
+        confirmText = "确定",
+        onConfirm = { viewModel.reset() },
+        dismissText = null,
     )
 
     // 还原成功弹窗（需重启）
@@ -107,18 +103,16 @@ fun ImportExportScreen(
         text = {
             Text("数据库已成功替换，应用需要重启以加载新数据。")
         },
-        confirmButton = {
-            TextButton(onClick = {
-                viewModel.reset()
-                val intent = Intent(context, MainActivity::class.java)
-                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(intent)
-                (context as? ComponentActivity)?.finishAffinity()
-                android.os.Process.killProcess(android.os.Process.myPid())
-            }) {
-                Text("重启应用")
-            }
+        confirmText = "重启应用",
+        onConfirm = {
+            viewModel.reset()
+            val intent = Intent(context, MainActivity::class.java)
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            (context as? ComponentActivity)?.finishAffinity()
+            android.os.Process.killProcess(android.os.Process.myPid())
         },
+        dismissText = null,
     )
 
     // 解析预览弹窗
@@ -168,18 +162,15 @@ fun ImportExportScreen(
         },
         confirmButton = {
             if (!isImporting) {
-                TextButton(onClick = { viewModel.confirmImport() }) {
-                    Text("确认导入")
-                }
+                com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialogActionRow(
+                    onDismiss = { viewModel.reset() },
+                    dismissText = "取消",
+                    onConfirm = { viewModel.confirmImport() },
+                    confirmText = "确认导入",
+                )
             }
         },
-        dismissButton = {
-            if (!isImporting) {
-                TextButton(onClick = { viewModel.reset() }) {
-                    Text("取消")
-                }
-            }
-        },
+        dismissButton = null,
     )
 
     Scaffold(

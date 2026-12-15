@@ -20,6 +20,8 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCircularProgressIndicator as CircularProgressIndicator
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialog
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
@@ -271,19 +273,14 @@ fun WebDavConfigScreen(
                         "此操作不可撤销，确定继续？",
                 )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRebuildDialog = false
-                    vm.resetSync()
-                }) {
-                    Text("确定重置", color = LedgerUiTheme.colorScheme.error)
-                }
+            confirmText = "确定重置",
+            onConfirm = {
+                showRebuildDialog = false
+                vm.resetSync()
             },
-            dismissButton = {
-                TextButton(onClick = { showRebuildDialog = false }) {
-                    Text("取消")
-                }
-            },
+            dismissText = "取消",
+            onDismissClick = { showRebuildDialog = false },
+            confirmDestructive = true,
         )
     }
 }
@@ -390,25 +387,26 @@ private fun SyncIdentityDialog(
             Spacer(modifier = Modifier.height(20.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(
+                LedgerMiuixDialogButton(
+                    text = "清除",
                     onClick = {
                         onClear()
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f),
                     enabled = currentUsername.isNotEmpty() || currentPassword.isNotEmpty(),
-                ) {
-                    Text("清除")
-                }
-                OutlinedButton(
+                    role = GlassDialogButtonRole.Normal,
+                )
+                LedgerMiuixDialogButton(
+                    text = "取消",
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text("取消")
-                }
-                Button(
+                    role = GlassDialogButtonRole.Normal,
+                )
+                LedgerMiuixDialogButton(
+                    text = "保存",
                     onClick = {
                         val username = usernameState.text.toString()
                         val password = passwordState.text.toString()
@@ -425,9 +423,8 @@ private fun SyncIdentityDialog(
                         }
                     },
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text("保存")
-                }
+                    role = GlassDialogButtonRole.Primary,
+                )
             }
         }
     }
@@ -523,15 +520,16 @@ private fun WebDavConfigDialog(
             Spacer(modifier = Modifier.height(20.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(
+                LedgerMiuixDialogButton(
+                    text = "关闭",
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text("关闭")
-                }
-                OutlinedButton(
+                    role = GlassDialogButtonRole.Normal,
+                )
+                LedgerMiuixDialogButton(
+                    text = "保存",
                     onClick = {
                         onSave(
                             urlState.text.toString(),
@@ -540,10 +538,10 @@ private fun WebDavConfigDialog(
                         )
                     },
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text("保存")
-                }
-                Button(
+                    role = GlassDialogButtonRole.Normal,
+                )
+                LedgerMiuixDialogButton(
+                    text = "测试",
                     onClick = {
                         onTest(
                             urlState.text.toString(),
@@ -553,9 +551,8 @@ private fun WebDavConfigDialog(
                     },
                     modifier = Modifier.weight(1f),
                     enabled = !isTesting,
-                ) {
-                    Text("测试")
-                }
+                    role = GlassDialogButtonRole.Primary,
+                )
             }
         }
     }

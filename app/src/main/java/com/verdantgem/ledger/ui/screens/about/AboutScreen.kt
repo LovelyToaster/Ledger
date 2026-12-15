@@ -80,7 +80,7 @@ fun AboutScreen(
             )
             Text(
                 text = "Version ${BuildConfig.VERSION_NAME}",
-                style = MiuixTheme.textStyles.body1,
+                style = MiuixTheme.textStyles.body2,
                 color = LedgerUiTheme.colorScheme.outline,
             )
 

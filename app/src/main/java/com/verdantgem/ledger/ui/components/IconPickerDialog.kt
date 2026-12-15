@@ -1,7 +1,6 @@
 package com.verdantgem.ledger.ui.components
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
-import androidx.activity.compose.BackHandler
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
@@ -21,7 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun IconPickerDialog(
@@ -31,8 +30,6 @@ fun IconPickerDialog(
     onIconSelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    BackHandler(enabled = show, onBack = onDismiss)
-
     val allKeys = remember {
         listOf("") + ICON_MAP.keys.sorted()
     }
@@ -71,16 +68,16 @@ fun IconPickerDialog(
 
                         Surface(
                             onClick = {
-                                    if (isNoIcon) {
-                                        onIconSelected("default_icon")
-                                    } else {
-                                        onIconSelected(key)
-                                    }
-                                    onDismiss()
-                                },
-                            shape = RoundedCornerShape(24.dp),
+                                if (isNoIcon) {
+                                    onIconSelected("default_icon")
+                                } else {
+                                    onIconSelected(key)
+                                }
+                                onDismiss()
+                            },
+                            shape = RoundedCornerShape(16.dp),
                             color = if (isSelected) {
-                                LedgerUiTheme.colorScheme.surfaceVariant
+                                LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                             } else {
                                 Color.Transparent
                             },
@@ -88,27 +85,32 @@ fun IconPickerDialog(
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(4.dp),
+                                modifier = Modifier.padding(6.dp),
                             ) {
                                 if (isNoIcon) {
                                     Box(
                                         modifier = Modifier
                                             .size(48.dp)
                                             .background(LedgerUiTheme.colorScheme.surfaceVariant, CircleShape),
-                                        contentAlignment = Alignment.Center
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             text = categoryName.take(1),
                                             color = LedgerUiTheme.colorScheme.onSurfaceVariant,
+                                            style = MiuixTheme.textStyles.title3,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 20.sp
                                         )
                                     }
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = "无图标",
-                                        fontSize = 10.sp,
-                                        color = LedgerUiTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = if (isSelected) {
+                                            LedgerUiTheme.colorScheme.primary
+                                        } else {
+                                            LedgerUiTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        textAlign = TextAlign.Center,
                                     )
                                 } else {
                                     CategoryIcon(

@@ -1,6 +1,7 @@
 package com.verdantgem.ledger.ui.screens.dashboard
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
+import com.verdantgem.ledger.ui.theme.tabularNumbers
 
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
@@ -18,6 +19,7 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as Outline
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheet
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixFloatingSheetHeader
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialog
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialogActionRow
 import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -366,13 +368,13 @@ fun DashboardScreen(
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
                                                     text = "收入 ${String.format("%.2f", agg.totalIncome)}",
-                                                    style = MiuixTheme.textStyles.body2,
+                                                    style = MiuixTheme.textStyles.footnote1.tabularNumbers(),
                                                     color = LedgerUiTheme.ledgerColors.income
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
                                                 Text(
                                                     text = "支出 ${String.format("%.2f", agg.totalExpense)}",
-                                                    style = MiuixTheme.textStyles.body2,
+                                                    style = MiuixTheme.textStyles.footnote1.tabularNumbers(),
                                                     color = LedgerUiTheme.ledgerColors.expense
                                                 )
                                             }
@@ -688,18 +690,14 @@ private fun AdvancedSearchDialog(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 按钮
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    onClear()
-                }, modifier = Modifier.weight(1f)) {
-                    Text("清除筛选")
-                }
-                Button(onClick = {
+            LedgerMiuixDialogActionRow(
+                onDismiss = onClear,
+                dismissText = "清除筛选",
+                onConfirm = {
                     onApply(queryState.text.toString(), startTime, endTime, categoryName)
-                }, modifier = Modifier.weight(1f)) {
-                    Text("确定")
-                }
-            }
+                },
+                confirmText = "确定",
+            )
         }
     }
 
@@ -902,7 +900,7 @@ private fun QuickRecordOverlay(
                             Spacer(modifier = Modifier.weight(1f))
                             Text(
                                 text = "${if (isIncomeCat) "+ " else "- "}\uFFE5${String.format("%.2f", parsedAmount)}",
-                                style = MiuixTheme.textStyles.title4,
+                                style = MiuixTheme.textStyles.title4.tabularNumbers(),
                                 fontWeight = FontWeight.Bold,
                                 color = if (isIncomeCat) LedgerUiTheme.colorScheme.primary else LedgerUiTheme.colorScheme.error
                             )
@@ -1076,10 +1074,10 @@ private fun CategoryBudgetCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(name, style = MiuixTheme.textStyles.body1, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(name, style = MiuixTheme.textStyles.body2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     text = "${String.format(Locale.US, "%.2f", spent)} / ${String.format(Locale.US, "%.2f", budget.monthlyAmount)}",
-                                    style = MiuixTheme.textStyles.footnote2,
+                                    style = MiuixTheme.textStyles.footnote2.tabularNumbers(),
                                     color = if (spent > budget.monthlyAmount) LedgerUiTheme.colorScheme.error else LedgerUiTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -1147,7 +1145,7 @@ fun DashboardCard(
                         Text(
                             text = String.format("%.2f", animatedIncome),
                             color = onSurface,
-                            style = MiuixTheme.textStyles.title2,
+                            style = MiuixTheme.textStyles.title2.tabularNumbers(),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1157,7 +1155,7 @@ fun DashboardCard(
                         Text(
                             text = String.format("%.2f", animatedSurplus),
                             color = if (surplus >= 0) primary else error,
-                            style = MiuixTheme.textStyles.title2,
+                            style = MiuixTheme.textStyles.title2.tabularNumbers(),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1187,7 +1185,7 @@ fun DashboardCard(
                             Text(
                                 text = String.format("%.2f", animatedExpense),
                                 color = onSurface,
-                                style = MiuixTheme.textStyles.title4,
+                                style = MiuixTheme.textStyles.title4.tabularNumbers(),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -1197,7 +1195,7 @@ fun DashboardCard(
                             Text(
                                 text = String.format("%.2f", budget.monthlyAmount),
                                 color = onSurface,
-                                style = MiuixTheme.textStyles.title4,
+                                style = MiuixTheme.textStyles.title4.tabularNumbers(),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -1217,7 +1215,7 @@ fun DashboardCard(
                         Text(
                             text = "${(percentage * 100).toInt()}%",
                             color = onSurfaceVariant,
-                            style = MiuixTheme.textStyles.subtitle,
+                            style = MiuixTheme.textStyles.subtitle.tabularNumbers(),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1227,7 +1225,7 @@ fun DashboardCard(
                     Text(
                         text = if (remaining >= 0) "剩余 ${String.format("%.2f", remaining)}" else "超支 ${String.format("%.2f", -remaining)}",
                         color = if (remaining >= 0) onSurfaceVariant else error,
-                        style = MiuixTheme.textStyles.body1
+                        style = MiuixTheme.textStyles.body2.tabularNumbers()
                     )
 
                     Spacer(Modifier.height(MaterialTheme.dimens.spacingXs))
@@ -1239,12 +1237,12 @@ fun DashboardCard(
                         Text(
                             text = "日均支出 ${String.format("%.2f", dailyExpense)}",
                             color = onSurfaceVariant,
-                            style = MiuixTheme.textStyles.body1
+                            style = MiuixTheme.textStyles.body2.tabularNumbers()
                         )
                         Text(
                             text = "日均预算 ${String.format("%.2f", dailyRemaining)}",
                             color = onSurfaceVariant,
-                            style = MiuixTheme.textStyles.body1
+                            style = MiuixTheme.textStyles.body2.tabularNumbers()
                         )
                     }
                 } else {
@@ -1346,7 +1344,11 @@ fun RecordItem(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text(text = record.note, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = record.note,
+                        style = MiuixTheme.textStyles.body1,
+                        fontWeight = FontWeight.Medium,
+                    )
                     Text(
                         text = displayName,
                         style = MiuixTheme.textStyles.footnote2,
@@ -1356,6 +1358,7 @@ fun RecordItem(
             }
             Text(
                 text = "${if (isIncome) "+ " else "- "}\uFFE5${String.format("%.2f", record.amount)}",
+                style = MiuixTheme.textStyles.body1.tabularNumbers(),
                 fontWeight = FontWeight.Bold,
                 color = if (isIncome) LedgerUiTheme.ledgerColors.income else LedgerUiTheme.ledgerColors.expense
             )
@@ -1507,7 +1510,7 @@ fun QuickInputBar(
                         if (inputState.text.isEmpty()) {
                             Text(
                                 "记一笔，如：早餐 15",
-                                fontSize = 14.sp,
+                                style = MiuixTheme.textStyles.body1,
                                 color = MiuixTheme.colorScheme.onSurfaceSecondary,
                             )
                         }

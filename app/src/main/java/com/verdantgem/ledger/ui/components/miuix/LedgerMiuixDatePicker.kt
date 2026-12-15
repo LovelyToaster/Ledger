@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.verdantgem.ledger.ui.theme.tabularNumbers
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
@@ -103,15 +103,14 @@ fun LedgerMiuixDatePickerDialog(
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
-                LedgerMiuixTextButton(onClick = {
+            LedgerMiuixDialogActionRow(
+                onDismiss = onDismiss,
+                dismissText = "取消",
+                onConfirm = {
                     onConfirm(localDateMillis(displayedYear, displayedMonth, selectedDay))
-                }) { Text("确定") }
-            }
+                },
+                confirmText = "确定",
+            )
         }
     }
 }
@@ -329,12 +328,10 @@ fun LedgerMiuixDateTimePickerDialog(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                LedgerMiuixTextButton(onClick = onDismiss) { Text("取消") }
-                LedgerMiuixTextButton(onClick = {
+            LedgerMiuixDialogActionRow(
+                onDismiss = onDismiss,
+                dismissText = "取消",
+                onConfirm = {
                     onConfirm(
                         localDateTimeMillis(
                             selectedYear,
@@ -344,8 +341,9 @@ fun LedgerMiuixDateTimePickerDialog(
                             selectedMinute,
                         ),
                     )
-                }) { Text("确认") }
-            }
+                },
+                confirmText = "确认",
+            )
         }
     }
 }
@@ -375,7 +373,7 @@ private fun TimeWheelSelector(
         )
         Text(
             text = ":",
-            fontSize = 22.sp,
+            style = MiuixTheme.textStyles.title2.tabularNumbers(),
             fontWeight = FontWeight.Bold,
             color = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 8.dp),

@@ -39,6 +39,7 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextBu
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
+import com.verdantgem.ledger.ui.theme.tabularNumbers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -207,7 +208,7 @@ fun RecordDetailScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = displayName,
-                                        style = MiuixTheme.textStyles.main,
+                                        style = MiuixTheme.textStyles.body1,
                                         fontWeight = FontWeight.Medium,
                                     )
                                 }
@@ -319,16 +320,10 @@ fun RecordDetailScreen(
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
                 )
             },
-            confirmButton = {
-                TextButton(onClick = { viewModel.updateNote(noteState.text.toString()) }) {
-                    Text("保存")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissNoteEditDialog() }) {
-                    Text("取消")
-                }
-            },
+            confirmText = "保存",
+            onConfirm = { viewModel.updateNote(noteState.text.toString()) },
+            dismissText = "取消",
+            onDismissClick = { viewModel.dismissNoteEditDialog() },
         )
 
         if (currentRecord != null) {
@@ -382,23 +377,15 @@ fun RecordDetailScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (parsedAmount != null && parsedAmount > 0) {
-                            viewModel.updateAmount(parsedAmount)
-                        }
-                    },
-                    enabled = parsedAmount != null && parsedAmount > 0,
-                ) {
-                    Text("保存")
+            confirmText = "保存",
+            onConfirm = {
+                if (parsedAmount != null && parsedAmount > 0) {
+                    viewModel.updateAmount(parsedAmount)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissAmountEditDialog() }) {
-                    Text("取消")
-                }
-            },
+            dismissText = "取消",
+            onDismissClick = { viewModel.dismissAmountEditDialog() },
+            confirmEnabled = parsedAmount != null && parsedAmount > 0,
         )
     }
 }
@@ -473,7 +460,7 @@ fun DetailItem(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
-                style = MiuixTheme.textStyles.main,
+                style = MiuixTheme.textStyles.body1.tabularNumbers(),
                 fontWeight = FontWeight.Medium,
                 color = if (valueColor != Color.Unspecified) valueColor else Color.Unspecified,
             )
