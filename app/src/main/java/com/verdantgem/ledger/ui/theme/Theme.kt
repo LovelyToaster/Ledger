@@ -16,6 +16,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.theme.TextStyles
+import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 
@@ -217,6 +222,29 @@ private fun miuixColors(palette: LedgerUiColorScheme, darkTheme: Boolean) = if (
     )
 }
 
+/**
+ * 校准后的 Miuix 全局字号阶梯（比 Miuix 默认略紧凑 1~2 档，贴合手机端信息密度）。
+ */
+fun ledgerMiuixTextStyles(): TextStyles = defaultTextStyles(
+    main = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    paragraph = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
+    body1 = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    body2 = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+    button = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp),
+    footnote1 = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    footnote2 = TextStyle(fontSize = 11.sp, lineHeight = 15.sp),
+    headline1 = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp),
+    headline2 = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp),
+    subtitle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp),
+    title1 = TextStyle(fontSize = 28.sp, lineHeight = 36.sp),
+    title2 = TextStyle(fontSize = 22.sp, lineHeight = 28.sp),
+    title3 = TextStyle(fontSize = 19.sp, lineHeight = 25.sp),
+    title4 = TextStyle(fontSize = 17.sp, lineHeight = 23.sp),
+)
+
+/** 金额与统计数字统一启用等宽数字（tnum），保证列表与卡片纵向对齐。 */
+fun TextStyle.tabularNumbers(): TextStyle = copy(fontFeatureSettings = "tnum")
+
 val LocalLedgerUiColorScheme = staticCompositionLocalOf { MiuixLightPalette }
 
 /**
@@ -245,6 +273,7 @@ fun LedgerTheme(
     val palette = if (darkTheme) MiuixDarkPalette else MiuixLightPalette
     val colorScheme = materialCompatibilityColors(palette, darkTheme)
     val miuixColorScheme = miuixColors(palette, darkTheme)
+    val miuixTextStyles = ledgerMiuixTextStyles()
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -269,7 +298,7 @@ fun LedgerTheme(
         LocalLedgerColors provides if (darkTheme) DarkLedgerColors else LightLedgerColors,
         LocalLedgerUiColorScheme provides palette,
     ) {
-        MiuixTheme(colors = miuixColorScheme) {
+        MiuixTheme(colors = miuixColorScheme, textStyles = miuixTextStyles) {
             MaterialTheme(
                 colorScheme = colorScheme,
                 typography = Typography,

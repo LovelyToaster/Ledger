@@ -41,9 +41,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
@@ -72,7 +75,10 @@ import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.glassDialogSurface
 import top.yukonga.miuix.kmp.layout.DialogMotion
@@ -400,45 +406,225 @@ fun LedgerMiuixAlertDialog(
         renderInRootScaffold = renderInRootScaffold,
         maxWidth = 420.dp,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (icon != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    contentAlignment = Alignment.Center,
+        LedgerMiuixAlertDialogContent(
+            icon = icon,
+            title = title,
+            text = text,
+            actions = {
+                val useGlassActions = LocalLedgerGlassControlsEnabled.current
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(if (useGlassActions) 12.dp else 20.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    icon()
+                    if (dismissButton != null) {
+                        dismissButton()
+                    }
+                    confirmButton()
                 }
-            }
-            if (title != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                ) {
-                    title()
-                }
-            }
-            if (text != null) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    text()
-                }
-            }
-            Spacer(modifier = Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
+            },
+        )
+    }
+}
+
+@Composable
+private fun LedgerMiuixAlertDialogContent(
+    icon: (@Composable () -> Unit)?,
+    title: (@Composable () -> Unit)?,
+    text: (@Composable () -> Unit)?,
+    actions: @Composable () -> Unit,
+) {
+    val baseStyles = MiuixTheme.textStyles
+    val titleStyles = baseStyles.copy(
+        main = baseStyles.title4.copy(
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        ),
+    )
+    val bodyStyles = baseStyles.copy(
+        main = baseStyles.body1.copy(lineHeight = 21.sp),
+    )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (icon != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                if (dismissButton != null) {
-                    dismissButton()
-                }
-                confirmButton()
+                icon()
             }
         }
+        if (title != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                MiuixTheme(
+                    colors = MiuixTheme.colorScheme,
+                    textStyles = titleStyles,
+                ) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides MiuixTheme.colorScheme.onSurface,
+                        content = title,
+                    )
+                }
+            }
+        }
+        if (text != null) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                MiuixTheme(
+                    colors = MiuixTheme.colorScheme,
+                    textStyles = bodyStyles,
+                ) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        content = text,
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(22.dp))
+        actions()
+    }
+}
+
+/**
+ * 统一弹窗底部按钮：玻璃弹层内使用 Miuix 原生 [GlassDialogButton]（保留官方圆角与高度），
+ * 普通降级模式使用 [MiuixTextButton]。
+ */
+@Composable
+fun LedgerMiuixDialogButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    role: GlassDialogButtonRole = GlassDialogButtonRole.Normal,
+) {
+    val useGlass = LocalLedgerGlassControlsEnabled.current
+    if (useGlass) {
+        GlassDialogButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            role = role,
+        ) {
+            MiuixText(
+                text = text,
+                style = MiuixTheme.textStyles.button,
+                maxLines = 1,
+            )
+        }
+    } else {
+        MiuixTextButton(
+            text = text,
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            colors = when (role) {
+                GlassDialogButtonRole.Normal -> MiuixButtonDefaults.textButtonColors()
+                GlassDialogButtonRole.Primary -> MiuixButtonDefaults.textButtonColorsPrimary()
+                GlassDialogButtonRole.Destructive -> MiuixButtonDefaults.textButtonColors(
+                    textColor = MiuixTheme.colorScheme.error,
+                )
+            },
+        )
+    }
+}
+
+/**
+ * 统一弹窗底部双按钮行：使用 [LedgerMiuixDialogButton] 等宽排列（玻璃态 `12.dp` 间距，普通态 `20.dp` 间距）。
+ */
+@Composable
+fun LedgerMiuixDialogActionRow(
+    onConfirm: () -> Unit,
+    confirmText: String,
+    modifier: Modifier = Modifier,
+    onDismiss: (() -> Unit)? = null,
+    dismissText: String? = "取消",
+    confirmEnabled: Boolean = true,
+    confirmDestructive: Boolean = false,
+) {
+    val useGlass = LocalLedgerGlassControlsEnabled.current
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(if (useGlass) 12.dp else 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onDismiss != null && dismissText != null) {
+            LedgerMiuixDialogButton(
+                text = dismissText,
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
+                role = GlassDialogButtonRole.Normal,
+            )
+        }
+        LedgerMiuixDialogButton(
+            text = confirmText,
+            onClick = onConfirm,
+            modifier = Modifier.weight(1f),
+            enabled = confirmEnabled,
+            role = if (confirmDestructive) {
+                GlassDialogButtonRole.Destructive
+            } else {
+                GlassDialogButtonRole.Primary
+            },
+        )
+    }
+}
+
+/**
+ * 文本驱动的 AlertDialog 重载，底部按钮统一使用 [LedgerMiuixDialogActionRow]。
+ */
+@Composable
+fun LedgerMiuixAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    show: Boolean = true,
+    modifier: Modifier = Modifier,
+    dismissText: String? = "取消",
+    onDismissClick: (() -> Unit)? = onDismissRequest,
+    confirmEnabled: Boolean = true,
+    confirmDestructive: Boolean = false,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    containerColor: Color = MiuixTheme.colorScheme.surface,
+    contentColor: Color = MiuixTheme.colorScheme.onSurface,
+    renderInRootScaffold: Boolean = true,
+) {
+    LedgerMiuixDialog(
+        show = show,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier.widthIn(max = 420.dp),
+        backgroundColor = containerColor,
+        contentColor = contentColor,
+        outsideMargin = DpSize(
+            HyperOs4Tokens.Spacing.modalHorizontal,
+            HyperOs4Tokens.Spacing.modalHorizontal,
+        ),
+        insideMargin = DpSize(24.dp, 24.dp),
+        renderInRootScaffold = renderInRootScaffold,
+        maxWidth = 420.dp,
+    ) {
+        LedgerMiuixAlertDialogContent(
+            icon = icon,
+            title = title,
+            text = text,
+            actions = {
+                LedgerMiuixDialogActionRow(
+                    onConfirm = onConfirm,
+                    confirmText = confirmText,
+                    onDismiss = onDismissClick,
+                    dismissText = dismissText,
+                    confirmEnabled = confirmEnabled,
+                    confirmDestructive = confirmDestructive,
+                )
+            },
+        )
     }
 }
 
@@ -501,7 +687,7 @@ fun LedgerMiuixFloatingSheetHeader(
             text = title,
             modifier = Modifier.align(Alignment.Center),
             color = MiuixTheme.colorScheme.onSurface,
-            fontSize = MiuixTheme.textStyles.title4.fontSize,
+            style = MiuixTheme.textStyles.title4,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
         )
         endAction?.let {
@@ -986,7 +1172,12 @@ fun LedgerMiuixCompactTabRow(
     }
 }
 
-/** Miuix owns selection motion, tab semantics and the inset capsule geometry. */
+/**
+ * 分段选择器统一封装：
+ * - 支持 RuntimeShader 时接入 Miuix 原生 [GlassSegmentedTabRow]（使用独立未录制控件自身的 backdrop，避免页面与弹窗内自采样）；
+ * - 不支持 RuntimeShader 时降级使用高对比配色的 [MiuixTabRowWithContour]；
+ * - 当高度 ≤ 36.dp（紧凑分段器如支出/收入、日期/时间）时自动收缩内部字号至 `footnote1`（12.sp），防止窄宽截断。
+ */
 @Composable
 fun LedgerMiuixTabRowWithContour(
     tabs: List<String>,
@@ -997,24 +1188,63 @@ fun LedgerMiuixTabRowWithContour(
 ) {
     if (tabs.isEmpty()) return
     val selectedIndex = selectedTabIndex.coerceIn(tabs.indices)
-    Box(modifier = modifier) {
-        MiuixTabRowWithContour(
-            tabs = tabs,
-            selectedTabIndex = selectedIndex,
-            onTabSelected = { index -> if (index != selectedIndex) onTabSelected(index) },
-            modifier = Modifier.fillMaxWidth(),
-            // Equal segments fit the caller's bounds instead of overflowing compact rows.
-            minWidth = 0.dp,
-            maxWidth = Dp.Infinity,
-            height = height,
-            cornerRadius = (height - 10.dp).coerceAtLeast(0.dp) / 2,
-            colors = MiuixTabRowDefaults.tabRowColors(
-                backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                contentColor = MiuixTheme.colorScheme.onSurfaceSecondary,
-                selectedBackgroundColor = MiuixTheme.colorScheme.surfaceVariant,
-                selectedContentColor = MiuixTheme.colorScheme.onSurface,
-            ),
+    val insideGlassOverlay = LocalLedgerGlassControlsEnabled.current
+    val baseTextStyles = MiuixTheme.textStyles
+    val scopedTextStyles = if (height <= 36.dp) {
+        baseTextStyles.copy(
+            subtitle = baseTextStyles.footnote1.copy(fontWeight = FontWeight.SemiBold),
+            body2 = baseTextStyles.footnote1,
         )
+    } else {
+        baseTextStyles
+    }
+    MiuixTheme(
+        colors = MiuixTheme.colorScheme,
+        textStyles = scopedTextStyles,
+    ) {
+        Box(modifier = modifier) {
+            if (isRuntimeShaderSupported()) {
+                val segmentBackdrop = rememberLayerBackdrop(
+                    backgroundColor = if (insideGlassOverlay) {
+                        MiuixTheme.colorScheme.surface
+                    } else {
+                        MiuixTheme.colorScheme.background
+                    },
+                )
+                GlassSegmentedTabRow(
+                    tabs = tabs,
+                    selectedIndex = selectedIndex,
+                    onSelect = { index -> if (index != selectedIndex) onTabSelected(index) },
+                    backdrop = segmentBackdrop,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = height,
+                    trackColor = MiuixTheme.colorScheme.surfaceVariant.copy(
+                        alpha = if (insideGlassOverlay) 0.55f else 1f,
+                    ),
+                    indicatorColor = MiuixTheme.colorScheme.surface,
+                    selectedContentColor = MiuixTheme.colorScheme.onSurface,
+                    contentColor = MiuixTheme.colorScheme.onSurfaceSecondary,
+                )
+            } else {
+                MiuixTabRowWithContour(
+                    tabs = tabs,
+                    selectedTabIndex = selectedIndex,
+                    onTabSelected = { index -> if (index != selectedIndex) onTabSelected(index) },
+                    modifier = Modifier.fillMaxWidth(),
+                    // Equal segments fit the caller's bounds instead of overflowing compact rows.
+                    minWidth = 0.dp,
+                    maxWidth = Dp.Infinity,
+                    height = height,
+                    cornerRadius = (height - 10.dp).coerceAtLeast(0.dp) / 2,
+                    colors = MiuixTabRowDefaults.tabRowColors(
+                        backgroundColor = MiuixTheme.colorScheme.surfaceVariant,
+                        contentColor = MiuixTheme.colorScheme.onSurfaceSecondary,
+                        selectedBackgroundColor = MiuixTheme.colorScheme.surface,
+                        selectedContentColor = MiuixTheme.colorScheme.onSurface,
+                    ),
+                )
+            }
+        }
     }
 }
 
