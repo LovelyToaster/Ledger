@@ -223,23 +223,23 @@ private fun miuixColors(palette: LedgerUiColorScheme, darkTheme: Boolean) = if (
 }
 
 /**
- * 校准后的 Miuix 全局字号阶梯（比 Miuix 默认略紧凑 1~2 档，贴合手机端信息密度）。
+ * 校准后的 Miuix 全局字号阶梯（略微紧凑于 Miuix 原生大字号，同时兼顾手机端可读性与信息密度）。
  */
 fun ledgerMiuixTextStyles(): TextStyles = defaultTextStyles(
-    main = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
-    paragraph = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
-    body1 = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    body2 = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-    button = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp),
-    footnote1 = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    footnote2 = TextStyle(fontSize = 11.sp, lineHeight = 15.sp),
-    headline1 = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp),
-    headline2 = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp),
-    subtitle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp),
-    title1 = TextStyle(fontSize = 28.sp, lineHeight = 36.sp),
-    title2 = TextStyle(fontSize = 22.sp, lineHeight = 28.sp),
-    title3 = TextStyle(fontSize = 19.sp, lineHeight = 25.sp),
-    title4 = TextStyle(fontSize = 17.sp, lineHeight = 23.sp),
+    main = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
+    paragraph = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
+    body1 = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    body2 = TextStyle(fontSize = 14.sp, lineHeight = 19.sp),
+    button = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp),
+    footnote1 = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+    footnote2 = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    headline1 = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 23.sp),
+    headline2 = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp),
+    subtitle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp),
+    title1 = TextStyle(fontSize = 30.sp, lineHeight = 38.sp),
+    title2 = TextStyle(fontSize = 23.sp, lineHeight = 30.sp),
+    title3 = TextStyle(fontSize = 20.sp, lineHeight = 26.sp),
+    title4 = TextStyle(fontSize = 18.sp, lineHeight = 24.sp),
 )
 
 /** 金额与统计数字统一启用等宽数字（tnum），保证列表与卡片纵向对齐。 */
