@@ -1,30 +1,53 @@
 package com.verdantgem.ledger.ui.screens.record
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as OutlinedTextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
+import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -61,6 +84,15 @@ fun TagListScreen(
     val inputText = inputState.text.toString()
     val isDuplicate = title == "关联品牌" && inputText.isNotBlank() &&
         items.any { it.label.equals(inputText.trim(), ignoreCase = true) }
+    val canSubmit = inputText.isNotBlank() && !isDuplicate
+
+    fun submit() {
+        val text = inputState.text.toString().trim()
+        if (text.isNotEmpty() && !isDuplicate) {
+            onAdd(text)
+            inputState.clearText()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -78,138 +110,187 @@ fun TagListScreen(
                 },
             )
         },
+        containerColor = LedgerUiTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .imePadding()
+                .navigationBarsPadding(),
         ) {
+            Spacer(modifier = Modifier.height(8.dp))
+
             // 顶部输入区
-            Column(
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp),
+                cornerRadius = HyperOs4Tokens.Shape.card,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
                 ) {
-                    OutlinedTextField(
-                        state = inputState,
-                        placeholder = { Text(placeholder) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        isError = isDuplicate,
-                    )
-                    IconButton(
-                        onClick = {
-                            val text = inputState.text.toString().trim()
-                            if (text.isNotEmpty() && !isDuplicate) {
-                                onAdd(text)
-                                inputState.clearText()
-                            }
-                        },
-                        modifier = Modifier.size(56.dp),
-                        enabled = inputText.isNotBlank() && !isDuplicate,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
-                            contentDescription = "添加",
+                        OutlinedTextField(
+                            state = inputState,
+                            placeholder = {
+                                Text(
+                                    text = placeholder,
+                                    style = MiuixTheme.textStyles.body2,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            isError = isDuplicate,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            onKeyboardAction = { submit() },
+                        )
+                        Button(
+                            onClick = { submit() },
+                            enabled = canSubmit,
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        ) {
+                            Text("添加", style = MiuixTheme.textStyles.button)
+                        }
+                    }
+                    if (isDuplicate) {
+                        Text(
+                            text = "该品牌已存在",
+                            color = LedgerUiTheme.colorScheme.error,
+                            style = MiuixTheme.textStyles.footnote1,
+                            modifier = Modifier.padding(start = 6.dp, top = 6.dp),
                         )
                     }
                 }
-                if (isDuplicate) {
-                    Text(
-                        "该品牌已存在",
-                        color = LedgerUiTheme.colorScheme.error,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(start = 16.dp, top = 4.dp),
-                    )
-                }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+            SmallTitle(text = "已添加 (${items.size})")
+
             // 标签列表
-            if (items.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "暂无数据",
-                        style = MiuixTheme.textStyles.main,
-                        color = LedgerUiTheme.colorScheme.outline,
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
-                ) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                if (items.isEmpty()) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        cornerRadius = HyperOs4Tokens.Shape.card,
                     ) {
-                        items.forEach { item ->
-                            Surface(
-                                modifier = Modifier.wrapContentWidth(),
-                                color = LedgerUiTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(20.dp),
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 36.dp, horizontal = 24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "暂无数据，请在上方输入后添加",
+                                style = MiuixTheme.textStyles.body2,
+                                color = LedgerUiTheme.colorScheme.outline,
+                            )
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 12.dp),
+                    ) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp),
+                            cornerRadius = HyperOs4Tokens.Shape.card,
+                        ) {
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    if (item.subtitle != null) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (item.subtitle == "预置") {
-                                                        LedgerUiTheme.ledgerColors.newItem
-                                                    } else {
-                                                        LedgerUiTheme.ledgerColors.income
-                                                    },
-                                                ),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                    }
-                                    Text(item.label, fontWeight = FontWeight.Medium)
-                                    IconButton(
-                                        onClick = { onDelete(item) },
-                                        modifier = Modifier.size(24.dp),
+                                items.forEach { item ->
+                                    Surface(
+                                        modifier = Modifier.wrapContentWidth(),
+                                        color = LedgerUiTheme.colorScheme.surfaceVariant,
+                                        shape = RoundedCornerShape(20.dp),
                                     ) {
-                                        Icon(
-                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                                            contentDescription = "删除 ${item.label}",
-                                            modifier = Modifier.size(16.dp),
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(
+                                                start = 12.dp,
+                                                end = 4.dp,
+                                                top = 2.dp,
+                                                bottom = 2.dp,
+                                            ),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            if (item.subtitle != null) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (item.subtitle == "预置") {
+                                                                LedgerUiTheme.ledgerColors.newItem
+                                                            } else {
+                                                                LedgerUiTheme.ledgerColors.income
+                                                            },
+                                                        ),
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                            }
+                                            Text(
+                                                text = item.label,
+                                                style = MiuixTheme.textStyles.body2,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                            Spacer(modifier = Modifier.width(2.dp))
+                                            IconButton(
+                                                onClick = { onDelete(item) },
+                                                backgroundColor = Color.Transparent,
+                                                cornerRadius = 18.dp,
+                                                minWidth = 36.dp,
+                                                minHeight = 36.dp,
+                                            ) {
+                                                Icon(
+                                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                                                    contentDescription = "删除 ${item.label}",
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = LedgerUiTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
-
             // 底部说明
-            Surface(
-                color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                cornerRadius = HyperOs4Tokens.Shape.card,
             ) {
                 Text(
                     text = subtitle,
-                    style = MiuixTheme.textStyles.body2,
+                    style = MiuixTheme.textStyles.footnote1,
                     color = LedgerUiTheme.colorScheme.outline,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )

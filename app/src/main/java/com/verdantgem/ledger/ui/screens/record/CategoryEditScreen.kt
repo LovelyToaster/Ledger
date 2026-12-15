@@ -1,44 +1,82 @@
 package com.verdantgem.ledger.ui.screens.record
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.verdantgem.ledger.data.model.Category
+import com.verdantgem.ledger.ui.components.CategoryGridTile
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.components.IconPickerDialog
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixAlertDialog as AlertDialog
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixButton as Button
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixHorizontalDivider as HorizontalDivider
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRowWithContour
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextField as TextField
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
-import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
-import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun CategoryEditScreen(
@@ -56,7 +94,6 @@ fun CategoryEditScreen(
     var showIconPicker by remember { mutableStateOf(false) }
     var currentTabIsIncome by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
-    // 当前版本只校准手机布局；暂不引入窗口宽度分支。
     val gridColumns = 4
 
     val filteredCategories = remember(categories, currentTabIsIncome) {
@@ -69,6 +106,7 @@ fun CategoryEditScreen(
 
     // 展开状态托管在 ViewModel 中，Navigation 跳转回来不丢失
     val expandedParentIds by viewModel.expandedParentIds.collectAsState()
+    val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Scaffold(
         topBar = {
@@ -80,7 +118,7 @@ fun CategoryEditScreen(
                         selectedTabIndex = if (currentTabIsIncome) 1 else 0,
                         onTabSelected = { currentTabIsIncome = it == 1 },
                         modifier = Modifier.width(136.dp),
-                        height = 32.dp,
+                        height = 34.dp,
                     )
                 },
                 navigationIcon = {
@@ -92,121 +130,172 @@ fun CategoryEditScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showResetConfirm = true }) {
+                    IconButton(
+                        onClick = {
+                            newNameState.clearText()
+                            newIcon = "default_icon"
+                            showAddDialog = true
+                        },
+                    ) {
                         Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
-                            contentDescription = "重置",
-                            tint = LedgerUiTheme.colorScheme.error,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                            contentDescription = "添加分类",
+                        )
+                    }
+                    OverlayIconDropdownMenu(
+                        entry = DropdownEntry(
+                            items = listOf(
+                                DropdownItem(
+                                    text = "重置为默认分类",
+                                    onClick = { showResetConfirm = true },
+                                ),
+                            ),
+                        ),
+                        collapseOnSelection = true,
+                    ) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
+                            contentDescription = "更多操作",
                         )
                     }
                 },
             )
         },
-        containerColor = LedgerUiTheme.colorScheme.surface,
+        containerColor = LedgerUiTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = navBottomPadding + 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                Surface(
-                    onClick = {
-                        newNameState.clearText()
-                        showAddDialog = true
-                    },
-                    color = LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
+            if (parentCategories.isEmpty()) {
+                item(key = "empty_categories") {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        cornerRadius = HyperOs4Tokens.Shape.card,
                     ) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
-                            contentDescription = null,
-                            tint = LedgerUiTheme.colorScheme.primary,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("添加分类", color = LedgerUiTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 36.dp, horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = if (currentTabIsIncome) "暂无收入分类" else "暂无支出分类",
+                                style = MiuixTheme.textStyles.title4,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "点击下方或右上角添加一级分类",
+                                style = MiuixTheme.textStyles.body2,
+                                color = LedgerUiTheme.colorScheme.outline,
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = {
+                                    newNameState.clearText()
+                                    newIcon = "default_icon"
+                                    showAddDialog = true
+                                },
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                                    contentDescription = null,
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("添加分类", style = MiuixTheme.textStyles.button)
+                            }
+                        }
                     }
                 }
-            }
-
-            items(parentCategories, key = { "parent_${it.id}" }) { parent ->
-                val subs = filteredCategories.filter { it.parentName == parent.name }
-                CategoryGroup(
-                    parent = parent,
-                    subs = subs,
-                    gridColumns = gridColumns,
-                    expanded = parent.id in expandedParentIds,
-                    onToggle = { viewModel.toggleExpand(parent.id) },
-                    onAddSub = { subName -> onAdd(subName, parent.name, currentTabIsIncome, "default_icon") },
-                    onNavigateToDetail = onNavigateToDetail,
-                    onDelete = onDelete,
-                )
+            } else {
+                items(parentCategories, key = { "parent_${it.id}" }) { parent ->
+                    val subs = remember(filteredCategories, parent.name) {
+                        filteredCategories.filter { it.parentName == parent.name }
+                    }
+                    CategoryGroup(
+                        parent = parent,
+                        subs = subs,
+                        gridColumns = gridColumns,
+                        expanded = parent.id in expandedParentIds,
+                        onToggle = { viewModel.toggleExpand(parent.id) },
+                        onAddSub = { subName, subIcon ->
+                            onAdd(subName, parent.name, currentTabIsIncome, subIcon)
+                        },
+                        onNavigateToDetail = onNavigateToDetail,
+                        onDelete = onDelete,
+                    )
+                }
             }
         }
+
         AlertDialog(
             show = showAddDialog,
             onDismissRequest = {
                 newIcon = "default_icon"
                 showAddDialog = false
             },
-            title = { Text("添加分类") },
+            title = { Text(if (currentTabIsIncome) "添加收入分类" else "添加支出分类") },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextField(
                         state = newNameState,
-                        label = { Text("分类名称") },
+                        label = { Text("分类名称", style = MiuixTheme.textStyles.footnote1) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
                     Surface(
                         onClick = { showIconPicker = true },
                         shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
-                        color = Color.Transparent,
+                        color = MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(4.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             CategoryIcon(
                                 icon = newIcon,
                                 name = newNameState.text.toString().ifBlank { "新分类" },
                                 size = 32.dp,
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("选择图标", color = LedgerUiTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "选择图标",
+                                style = MiuixTheme.textStyles.body1,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                                contentDescription = null,
+                                tint = LedgerUiTheme.colorScheme.outline,
+                            )
                         }
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val newName = newNameState.text.toString()
-                    if (newName.isNotBlank()) {
-                        onAdd(newName, null, currentTabIsIncome, newIcon)
-                        newNameState.clearText()
-                        newIcon = "default_icon"
-                        showAddDialog = false
-                    }
-                }) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
+            confirmText = "确定",
+            onConfirm = {
+                val newName = newNameState.text.toString().trim()
+                if (newName.isNotEmpty()) {
+                    onAdd(newName, null, currentTabIsIncome, newIcon)
+                    newNameState.clearText()
                     newIcon = "default_icon"
                     showAddDialog = false
-                }) { Text("取消") }
+                }
             },
+            dismissText = "取消",
+            onDismissClick = {
+                newIcon = "default_icon"
+                showAddDialog = false
+            },
+            confirmEnabled = newNameState.text.isNotBlank(),
         )
 
         IconPickerDialog(
@@ -221,18 +310,15 @@ fun CategoryEditScreen(
             show = showResetConfirm,
             onDismissRequest = { showResetConfirm = false },
             title = { Text("重置分类") },
-            text = { Text("将重置所有分类到默认设置，确定要重置吗？") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showResetConfirm = false
-                    onReset()
-                }) {
-                    Text("重置", color = LedgerUiTheme.colorScheme.error)
-                }
+            text = { Text("将重置所有分类到默认设置，自定义分类将被清除。确定要重置吗？") },
+            confirmText = "重置",
+            onConfirm = {
+                showResetConfirm = false
+                onReset()
             },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) { Text("取消") }
-            },
+            dismissText = "取消",
+            onDismissClick = { showResetConfirm = false },
+            confirmDestructive = true,
         )
     }
 }
@@ -244,99 +330,141 @@ fun CategoryGroup(
     gridColumns: Int,
     expanded: Boolean,
     onToggle: () -> Unit,
-    onAddSub: (String) -> Unit,
+    onAddSub: (String, String) -> Unit,
     onNavigateToDetail: (Long) -> Unit,
     onDelete: (Category) -> Unit = {},
 ) {
     var showAddSubDialog by remember { mutableStateOf(false) }
+    var showSubIconPicker by remember { mutableStateOf(false) }
+    var subIcon by remember { mutableStateOf("default_icon") }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val subNameState = rememberTextFieldState("")
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(200),
+        label = "catChevron",
+    )
 
-    Column(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 12.dp),
+        cornerRadius = HyperOs4Tokens.Shape.card,
     ) {
-        Surface(
-            onClick = onToggle,
-            shape = RoundedCornerShape(16.dp),
-            color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                onClick = onToggle,
+                shape = RoundedCornerShape(0.dp),
+                color = Color.Transparent,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                IconButton(onClick = onToggle) {
-                    Icon(
-                        painter = rememberSymbolPainter(
-                            if (expanded) MiuixIcons.Symbol.ArrowDown else MiuixIcons.Symbol.ChevronForward,
-                        ),
-                        contentDescription = null,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CategoryIcon(
+                        icon = parent.icon,
+                        name = parent.name,
+                        size = 38.dp,
+                        tint = LedgerUiTheme.colorScheme.primary,
+                        containerColor = LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                     )
-                }
-                CategoryIcon(
-                    icon = parent.icon,
-                    name = parent.name,
-                    size = 24.dp,
-                    tint = LedgerUiTheme.colorScheme.primary,
-                    containerColor = Color.Transparent,
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = parent.name,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { onNavigateToDetail(parent.id) }) {
-                    Icon(
-                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
-                        contentDescription = "编辑",
-                        tint = LedgerUiTheme.colorScheme.primary.copy(alpha = 0.6f),
-                    )
-                }
-                IconButton(onClick = { showDeleteConfirm = true }) {
-                    Icon(
-                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
-                        contentDescription = "删除",
-                        tint = LedgerUiTheme.colorScheme.error.copy(alpha = 0.7f),
-                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = parent.name,
+                            style = MiuixTheme.textStyles.headline2,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (subs.isEmpty()) "无子分类" else "${subs.size} 个子分类",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = LedgerUiTheme.colorScheme.outline,
+                        )
+                    }
+                    IconButton(onClick = { onNavigateToDetail(parent.id) }) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
+                            contentDescription = "编辑 ${parent.name}",
+                            tint = LedgerUiTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(onClick = { showDeleteConfirm = true }) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                            contentDescription = "删除 ${parent.name}",
+                            tint = LedgerUiTheme.colorScheme.error,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.size(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandMore1),
+                            contentDescription = if (expanded) "收起" else "展开",
+                            tint = LedgerUiTheme.colorScheme.outline,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .graphicsLayer { rotationZ = chevronRotation },
+                        )
+                    }
                 }
             }
-        }
 
-        if (expanded) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(180, easing = FastOutSlowInEasing)) + fadeOut(tween(120)),
             ) {
-                val items = subs + null
-                val chunked = items.chunked(gridColumns)
-                chunked.forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        thickness = 0.5.dp,
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        row.forEach { sub ->
-                            if (sub != null) {
-                                Box(modifier = Modifier.weight(1f)) {
-                                    CategoryItem(
-                                        label = sub.name,
-                                        icon = sub.icon,
-                                        isSelected = false,
-                                        onClick = { onNavigateToDetail(sub.id) },
-                                    )
+                        val items = subs + null
+                        val chunked = items.chunked(gridColumns)
+                        chunked.forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                row.forEach { sub ->
+                                    if (sub != null) {
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            CategoryGridTile(
+                                                label = sub.name,
+                                                icon = sub.icon,
+                                                isSelected = false,
+                                                onClick = { onNavigateToDetail(sub.id) },
+                                            )
+                                        }
+                                    } else {
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            AddCategoryItem(
+                                                onClick = {
+                                                    subNameState.clearText()
+                                                    subIcon = "default_icon"
+                                                    showAddSubDialog = true
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
-                            } else {
-                                Box(modifier = Modifier.weight(1f)) {
-                                    AddCategoryItem(onClick = { showAddSubDialog = true })
+                                repeat(gridColumns - row.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
-                        }
-                        repeat(gridColumns - row.size) {
-                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -349,26 +477,64 @@ fun CategoryGroup(
         onDismissRequest = { showAddSubDialog = false },
         title = { Text("添加子分类到 ${parent.name}") },
         text = {
-            TextField(
-                state = subNameState,
-                placeholder = { Text("如：公交、电费...") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val subName = subNameState.text.toString()
-                if (subName.isNotBlank()) {
-                    onAddSub(subName)
-                    subNameState.clearText()
-                    showAddSubDialog = false
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextField(
+                    state = subNameState,
+                    placeholder = { Text("如：公交、电费…", style = MiuixTheme.textStyles.body2) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Surface(
+                    onClick = { showSubIconPicker = true },
+                    shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
+                    color = MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        CategoryIcon(
+                            icon = subIcon,
+                            name = subNameState.text.toString().ifBlank { parent.name },
+                            size = 32.dp,
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "选择图标",
+                            style = MiuixTheme.textStyles.body1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                            contentDescription = null,
+                            tint = LedgerUiTheme.colorScheme.outline,
+                        )
+                    }
                 }
-            }) { Text("确定") }
+            }
         },
-        dismissButton = {
-            TextButton(onClick = { showAddSubDialog = false }) { Text("取消") }
+        confirmText = "确定",
+        onConfirm = {
+            val subName = subNameState.text.toString().trim()
+            if (subName.isNotEmpty()) {
+                onAddSub(subName, subIcon)
+                subNameState.clearText()
+                subIcon = "default_icon"
+                showAddSubDialog = false
+            }
         },
+        dismissText = "取消",
+        onDismissClick = { showAddSubDialog = false },
+        confirmEnabled = subNameState.text.isNotBlank(),
+    )
+
+    IconPickerDialog(
+        show = showSubIconPicker,
+        currentIcon = subIcon,
+        categoryName = subNameState.text.toString().ifBlank { parent.name },
+        onIconSelected = { subIcon = it; showSubIconPicker = false },
+        onDismiss = { showSubIconPicker = false },
     )
 
     AlertDialog(
@@ -376,17 +542,14 @@ fun CategoryGroup(
         onDismissRequest = { showDeleteConfirm = false },
         title = { Text("删除分类") },
         text = { Text("确定要删除「${parent.name}」及其所有子分类吗？") },
-        confirmButton = {
-            TextButton(onClick = {
-                showDeleteConfirm = false
-                onDelete(parent)
-            }) {
-                Text("删除", color = LedgerUiTheme.colorScheme.error)
-            }
+        confirmText = "删除",
+        onConfirm = {
+            showDeleteConfirm = false
+            onDelete(parent)
         },
-        dismissButton = {
-            TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
-        },
+        dismissText = "取消",
+        onDismissClick = { showDeleteConfirm = false },
+        confirmDestructive = true,
     )
 }
 
@@ -394,28 +557,36 @@ fun CategoryGroup(
 fun AddCategoryItem(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = Color.Transparent,
+        border = BorderStroke(1.dp, LedgerUiTheme.colorScheme.primary.copy(alpha = 0.25f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .background(LedgerUiTheme.colorScheme.surfaceVariant, CircleShape),
+                    .size(42.dp)
+                    .background(LedgerUiTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
-                    contentDescription = "添加",
+                    contentDescription = "添加子分类",
                     tint = LedgerUiTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Text("添加", fontSize = 11.sp, color = LedgerUiTheme.colorScheme.primary)
+            Text(
+                text = "添加",
+                style = MiuixTheme.textStyles.footnote2,
+                color = LedgerUiTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
         }
     }
 }
