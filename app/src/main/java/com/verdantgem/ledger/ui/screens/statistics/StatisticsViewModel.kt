@@ -12,6 +12,13 @@ import javax.inject.Inject
 
 enum class StatsMode { RECENT, MONTH, YEAR }
 
+data class StatsChartState(
+    val data: List<Float> = emptyList(),
+    val labels: List<String> = emptyList(),
+    val mode: StatsMode = StatsMode.RECENT,
+    val isIncome: Boolean = false,
+)
+
 data class CategoryRank(
     val name: String,
     val amount: Float,
@@ -45,33 +52,42 @@ class StatisticsViewModel @Inject constructor(
     private val dayFormat = SimpleDateFormat("dd", Locale.getDefault())
     private val monthFormat = SimpleDateFormat("MM", Locale.getDefault())
 
-    val chartData: StateFlow<List<Float>> = combine(repository.allRecords, _mode, _selectedDate, _isCategoryIncome, repository.allCategories) { records, currentMode, date, showIncome, categories ->
-        if (records.isEmpty()) return@combine emptyList()
-
+    val chartState: StateFlow<StatsChartState> = combine(
+        repository.allRecords,
+        _mode,
+        _selectedDate,
+        _isCategoryIncome,
+        repository.allCategories,
+    ) { records, currentMode, date, showIncome, categories ->
         val incomeNames = categories.filter { it.isIncome }.map { it.name }.toSet()
         val calendar = Calendar.getInstance()
-        val filteredRecords = when (currentMode) {
-            StatsMode.RECENT -> {
-                val cal = Calendar.getInstance().apply { 
-                    firstDayOfWeek = Calendar.MONDAY
-                    set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
+        val filteredRecords = if (records.isEmpty()) {
+            emptyList()
+        } else {
+            when (currentMode) {
+                StatsMode.RECENT -> {
+                    val cal = Calendar.getInstance().apply {
+                        firstDayOfWeek = Calendar.MONDAY
+                        set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+                        set(Calendar.HOUR_OF_DAY, 0)
+                        set(Calendar.MINUTE, 0)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    records.filter { it.date >= cal.timeInMillis }
                 }
-                records.filter { it.date >= cal.timeInMillis }
-            }
-            StatsMode.MONTH -> {
-                records.filter { 
-                    calendar.timeInMillis = it.date
-                    calendar.get(Calendar.YEAR) == date.get(Calendar.YEAR) && calendar.get(Calendar.MONTH) == date.get(Calendar.MONTH)
+                StatsMode.MONTH -> {
+                    records.filter {
+                        calendar.timeInMillis = it.date
+                        calendar.get(Calendar.YEAR) == date.get(Calendar.YEAR) &&
+                            calendar.get(Calendar.MONTH) == date.get(Calendar.MONTH)
+                    }
                 }
-            }
-            StatsMode.YEAR -> {
-                records.filter { 
-                    calendar.timeInMillis = it.date
-                    calendar.get(Calendar.YEAR) == date.get(Calendar.YEAR)
+                StatsMode.YEAR -> {
+                    records.filter {
+                        calendar.timeInMillis = it.date
+                        calendar.get(Calendar.YEAR) == date.get(Calendar.YEAR)
+                    }
                 }
             }
         }
@@ -82,60 +98,58 @@ class StatisticsViewModel @Inject constructor(
         }
 
         val sdf = if (currentMode == StatsMode.YEAR) monthFormat else dayFormat
-
         val grouped = typeFiltered.groupBy { sdf.format(Date(it.date)) }
             .mapValues { entry -> entry.value.sumOf { it.amount }.toFloat() }
-            .toSortedMap()
 
-        val result = mutableListOf<Float>()
+        val dataResult = mutableListOf<Float>()
+        val labelResult = mutableListOf<String>()
         when (currentMode) {
             StatsMode.RECENT -> {
-                val cal = Calendar.getInstance().apply { 
+                val cal = Calendar.getInstance().apply {
                     firstDayOfWeek = Calendar.MONDAY
                     set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
                 }
                 for (i in 0..6) {
-                    result.add(grouped[sdf.format(cal.time)] ?: 0f)
+                    dataResult.add(grouped[sdf.format(cal.time)] ?: 0f)
                     cal.add(Calendar.DAY_OF_WEEK, 1)
                 }
+                labelResult.addAll(listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"))
             }
             StatsMode.MONTH -> {
                 val maxDay = date.getActualMaximum(Calendar.DAY_OF_MONTH)
                 for (i in 1..maxDay) {
                     val dayStr = String.format("%02d", i)
-                    result.add(grouped[dayStr] ?: 0f)
+                    dataResult.add(grouped[dayStr] ?: 0f)
+                    if (i == 1 || i % 5 == 0 || i == maxDay) {
+                        labelResult.add("$i")
+                    } else {
+                        labelResult.add("")
+                    }
                 }
             }
             StatsMode.YEAR -> {
                 for (i in 1..12) {
                     val monthStr = String.format("%02d", i)
-                    result.add(grouped[monthStr] ?: 0f)
+                    dataResult.add(grouped[monthStr] ?: 0f)
+                    labelResult.add("${i}月")
                 }
             }
         }
-        result
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        StatsChartState(
+            data = dataResult,
+            labels = labelResult,
+            mode = currentMode,
+            isIncome = showIncome,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StatsChartState())
 
-    val chartLabels: StateFlow<List<String>> = combine(_mode, _selectedDate) { currentMode, date ->
-        val result = mutableListOf<String>()
-        when (currentMode) {
-            StatsMode.RECENT -> {
-                result.addAll(listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"))
-            }
-            StatsMode.MONTH -> {
-                val maxDay = date.getActualMaximum(Calendar.DAY_OF_MONTH)
-                for (i in 1..maxDay) {
-                    if (i == 1 || i % 5 == 0 || i == maxDay) result.add("${i}") else result.add("")
-                }
-            }
-            StatsMode.YEAR -> {
-                for (i in 1..12) {
-                    result.add("${i}月")
-                }
-            }
-        }
-        result
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val chartData: StateFlow<List<Float>> = chartState
+        .map { it.data }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val chartLabels: StateFlow<List<String>> = chartState
+        .map { it.labels }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val totalIncome: StateFlow<Double> = combine(
         repository.allRecords, _mode, _selectedDate, repository.allCategories

@@ -7,9 +7,11 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextBu
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCompactTabRow as CompactTabRow
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRowWithContour
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialog
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialogActionRow
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRowWithContour
 import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -26,7 +28,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -55,13 +56,21 @@ import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
+import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.glass.glassPress
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.ui.components.CategoryIcon
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import com.verdantgem.ledger.ui.theme.dimens
+import com.verdantgem.ledger.ui.theme.tabularNumbers
 import kotlinx.coroutines.flow.first
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -142,14 +151,12 @@ fun MonthPickerDialog(
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(onClick = onDismiss) { Text("取消") }
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(onClick = { onConfirm(selectedYear, selectedMonth) }) { Text("确定") }
-            }
+            LedgerMiuixDialogActionRow(
+                onDismiss = onDismiss,
+                dismissText = "取消",
+                onConfirm = { onConfirm(selectedYear, selectedMonth) },
+                confirmText = "确定",
+            )
         }
     }
 }
@@ -195,14 +202,12 @@ fun YearPickerDialog(
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(onClick = onDismiss) { Text("取消") }
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(onClick = { onConfirm(selectedYear) }) { Text("确定") }
-            }
+            LedgerMiuixDialogActionRow(
+                onDismiss = onDismiss,
+                dismissText = "取消",
+                onConfirm = { onConfirm(selectedYear) },
+                confirmText = "确定",
+            )
         }
     }
 }
@@ -263,36 +268,57 @@ private fun computeStatsTimeRange(mode: StatsMode, date: Calendar): Pair<Long, L
     }
 }
 
-/** A compact toggle without the Surface click indication or color transition. */
+/** 接入 Miuix Glass 质感的「详细」单按钮切换胶囊，保持与「支出 / 收入」分段器一致的外圈轨道边距与选中态白底滑块。 */
 @Composable
-private fun DetailToggle(selected: Boolean, onClick: () -> Unit) {
+private fun DetailModeChip(selected: Boolean, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val glassModifier = if (isRuntimeShaderSupported()) {
+        val chipBackdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+        val pillShape = GlassSegmentedTabRowDefaults.shape(32.dp)
+        val pillStroke = GlassTabRowDefaults.stroke()
+        Modifier
+            .glassPress(interactionSource = interactionSource, enabled = true)
+            .glassPanel(
+                backdrop = chipBackdrop,
+                shape = pillShape,
+                material = GlassTabRowDefaults.material(),
+                stroke = { pillStroke },
+            )
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = Modifier
-            .size(width = 54.dp, height = 32.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .height(32.dp)
+            .widthIn(min = 58.dp)
+            .then(glassModifier)
+            .clip(CircleShape)
+            .background(MiuixTheme.colorScheme.surfaceVariant)
             .toggleable(
                 value = selected,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
-                role = Role.Checkbox,
+                role = Role.Switch,
                 onValueChange = { onClick() },
             )
-            .padding(2.dp),
+            .padding(3.dp),
+        contentAlignment = Alignment.Center,
+        propagateMinConstraints = true,
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().background(
-                if (selected) MiuixTheme.colorScheme.surfaceVariant else Color.Transparent,
-                RoundedCornerShape(14.dp),
-            ),
+            modifier = Modifier
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(if (selected) MiuixTheme.colorScheme.surface else Color.Transparent)
+                .padding(horizontal = 11.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "详细",
-                fontSize = MiuixTheme.textStyles.body2.fontSize,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                color = if (selected) MiuixTheme.colorScheme.onSurface
-                    else MiuixTheme.colorScheme.onSurfaceSecondary,
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceSecondary,
                 maxLines = 1,
             )
         }
@@ -308,10 +334,9 @@ fun StatisticsScreen(
 ) {
     val d = MaterialTheme.dimens
     val mode by viewModel.mode.collectAsState()
-    val data by viewModel.chartData.collectAsState()
+    val chartState by viewModel.chartState.collectAsState()
     val selectedDate by viewModel.selectedDate.collectAsState()
     val isCategoryIncome by viewModel.isCategoryIncome.collectAsState()
-    val labels by viewModel.chartLabels.collectAsState()
     val ranking by viewModel.activeRanking.collectAsState()
     val showDetail by viewModel.showDetail.collectAsState()
     val comparisonMap by viewModel.activeComparisonMap.collectAsState()
@@ -368,6 +393,8 @@ fun StatisticsScreen(
                 .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Spacer(modifier = Modifier.height(6.dp))
+
             CompactTabRow(
                 tabs = listOf("日常", "月", "年"),
                 selectedTabIndex = mode.ordinal,
@@ -379,28 +406,27 @@ fun StatisticsScreen(
             Spacer(modifier = Modifier.height(d.spacingMd))
 
             // 汇总卡片：收入 | 支出 | 结余
-            Surface(
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal),
-                shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
-                color = LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    .padding(horizontal = 12.dp),
+                cornerRadius = HyperOs4Tokens.Shape.card,
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 14.dp)
-                        .padding(horizontal = 8.dp),
+                        .padding(vertical = 14.dp, horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("收入", style = MiuixTheme.textStyles.body1, color = LedgerUiTheme.colorScheme.outline)
+                        Text("收入", style = MiuixTheme.textStyles.footnote1, color = LedgerUiTheme.colorScheme.outline)
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "¥${String.format("%.2f", totalIncome)}",
-                            style = MiuixTheme.textStyles.title4,
+                            style = MiuixTheme.textStyles.title4.tabularNumbers(),
                             fontWeight = FontWeight.Bold,
                             color = LedgerUiTheme.ledgerColors.income
                         )
@@ -409,10 +435,11 @@ fun StatisticsScreen(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("支出", style = MiuixTheme.textStyles.body1, color = LedgerUiTheme.colorScheme.outline)
+                        Text("支出", style = MiuixTheme.textStyles.footnote1, color = LedgerUiTheme.colorScheme.outline)
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "¥${String.format("%.2f", totalExpense)}",
-                            style = MiuixTheme.textStyles.title4,
+                            style = MiuixTheme.textStyles.title4.tabularNumbers(),
                             fontWeight = FontWeight.Bold,
                             color = LedgerUiTheme.ledgerColors.expense
                         )
@@ -421,10 +448,11 @@ fun StatisticsScreen(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("结余", style = MiuixTheme.textStyles.body1, color = LedgerUiTheme.colorScheme.outline)
+                        Text("结余", style = MiuixTheme.textStyles.footnote1, color = LedgerUiTheme.colorScheme.outline)
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "¥${String.format("%.2f", totalSurplus)}",
-                            style = MiuixTheme.textStyles.title4,
+                            style = MiuixTheme.textStyles.title4.tabularNumbers(),
                             fontWeight = FontWeight.Bold,
                             color = if (totalSurplus >= 0) LedgerUiTheme.ledgerColors.income else LedgerUiTheme.ledgerColors.expense
                         )
@@ -432,59 +460,81 @@ fun StatisticsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(d.spacingMd))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // 日期选择（左）+ 收支切换（右）
-            Row(
+            // 趋势图卡片：日期选择 + 收支切换 + 柱状图（统一纳入白底卡片与上下文呼应）
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(36.dp)
-                    .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 12.dp),
+                cornerRadius = HyperOs4Tokens.Shape.card,
             ) {
-                if (mode != StatsMode.RECENT) {
-                    val dateFormat = if (mode == StatsMode.MONTH)
-                        SimpleDateFormat("yyyy年MM月", Locale.US)
-                    else
-                        SimpleDateFormat("yyyy年", Locale.US)
-
-                    Surface(
-                        onClick = { showDatePicker = true },
-                        shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
-                        color = Color.Transparent,
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 36.dp)
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = dateFormat.format(selectedDate.time),
-                                style = MiuixTheme.textStyles.subtitle,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandMore1),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
+                        if (mode != StatsMode.RECENT) {
+                            val dateFormat = if (mode == StatsMode.MONTH)
+                                SimpleDateFormat("yyyy年MM月", Locale.US)
+                            else
+                                SimpleDateFormat("yyyy年", Locale.US)
+
+                            Surface(
+                                onClick = { showDatePicker = true },
+                                shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
+                                color = Color.Transparent,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = dateFormat.format(selectedDate.time),
+                                        style = MiuixTheme.textStyles.subtitle.tabularNumbers(),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandMore1),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(d.spacingSm))
                         }
+
+                        // 收支切换固定贴近行末；日常模式没有日期选择器时也保持同一位置。
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        LedgerMiuixTabRowWithContour(
+                            tabs = listOf("支出", "收入"),
+                            selectedTabIndex = if (isCategoryIncome) 1 else 0,
+                            onTabSelected = { index ->
+                                val income = index == 1
+                                if (income != isCategoryIncome) viewModel.toggleCategoryType()
+                            },
+                            modifier = Modifier.width(128.dp),
+                            height = 32.dp,
+                        )
                     }
-                    Spacer(modifier = Modifier.width(d.spacingSm))
+
+                    val chartDataNonNull = chartState.data.ifEmpty { listOf(0f) }
+                    val chartLabelsNonNull = chartState.labels.ifEmpty { listOf("") }
+                    SimpleBarChart(
+                        data = chartDataNonNull,
+                        labels = chartLabelsNonNull,
+                        isIncome = chartState.isIncome,
+                        mode = chartState.mode,
+                    )
                 }
-
-                // 收支切换固定贴近行末；日常模式没有日期选择器时也保持同一位置。
-                Spacer(modifier = Modifier.weight(1f))
-
-                LedgerMiuixTabRowWithContour(
-                    tabs = listOf("支出", "收入"),
-                    selectedTabIndex = if (isCategoryIncome) 1 else 0,
-                    onTabSelected = { index ->
-                        val income = index == 1
-                        if (income != isCategoryIncome) viewModel.toggleCategoryType()
-                    },
-                    modifier = Modifier.width(108.dp),
-                    height = 32.dp,
-                )
             }
 
             MonthPickerDialog(
@@ -543,28 +593,16 @@ fun CategoryRankingList(
 
         ranking.forEach { item ->
             val comparison = comparisonMap[item.name]
-            val rowModifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 5.dp)
-                .let { base ->
-                    val callback = onCategoryClick
-                    if (callback == null) {
-                        base
-                    } else {
-                        base.clickable(
-                            interactionSource = remember(item.name) { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { callback(item.name) },
-                        )
-                    }
-                }
             Surface(
-                modifier = rowModifier,
-                cornerRadius = 0.dp,
+                onClick = if (onCategoryClick != null) { { onCategoryClick(item.name) } } else null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp),
+                cornerRadius = 12.dp,
                 color = Color.Transparent,
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -586,14 +624,14 @@ fun CategoryRankingList(
                         )
                         Text(
                             text = String.format("%.2f%%", item.percentage * 100),
-                            style = MiuixTheme.textStyles.body2,
+                            style = MiuixTheme.textStyles.body2.tabularNumbers(),
                             color = LedgerUiTheme.colorScheme.outline,
                             maxLines = 1,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "$amountPrefix${String.format("%.2f", item.amount)}",
-                            style = MiuixTheme.textStyles.body1,
+                            style = MiuixTheme.textStyles.body1.tabularNumbers(),
                             fontWeight = FontWeight.Medium,
                             color = amountColor,
                             maxLines = 1,
@@ -635,7 +673,7 @@ fun CategoryRankingList(
                                 val amountStr = String.format("%+.2f", comparison.changeAmount)
                                  Text(
                                      text = "$arrow $percentStr  $amountStr",
-                                     style = MiuixTheme.textStyles.body2,
+                                     style = MiuixTheme.textStyles.footnote1.tabularNumbers(),
                                      color = color,
                                      maxLines = 1,
                                      overflow = TextOverflow.Ellipsis,
@@ -650,72 +688,74 @@ fun CategoryRankingList(
     }
 }
 
-            Spacer(modifier = Modifier.height(d.spacingMd))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            val chartDataNonNull = if (data.isNotEmpty() && data.any { it > 0f }) data else data.ifEmpty { listOf(0f) }
-            val chartLabelsNonNull = if (data.isNotEmpty() && data.any { it > 0f }) labels else labels.ifEmpty { listOf("") }
-            SimpleBarChart(
-                data = chartDataNonNull,
-                labels = chartLabelsNonNull,
-                isIncome = isCategoryIncome,
-                mode = mode
-            )
-
-            Spacer(modifier = Modifier.height(d.spacingMd))
-
-
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                cornerRadius = HyperOs4Tokens.Shape.card,
             ) {
-                Text(
-                    text = if (isCategoryIncome) "收入明细" else "支出明细",
-                    style = MiuixTheme.textStyles.title4,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    DetailToggle(
-                        selected = showDetail,
-                        onClick = { viewModel.toggleDetail() },
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (isCategoryIncome) "收入明细" else "支出明细",
+                            style = MiuixTheme.textStyles.title4,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            DetailModeChip(
+                                selected = showDetail,
+                                onClick = { viewModel.toggleDetail() },
+                            )
+                            LedgerMiuixTabRowWithContour(
+                                tabs = listOf("支出", "收入"),
+                                selectedTabIndex = if (isCategoryIncome) 1 else 0,
+                                onTabSelected = { index ->
+                                    val income = index == 1
+                                    if (income != isCategoryIncome) viewModel.toggleCategoryType()
+                                },
+                                modifier = Modifier.width(128.dp),
+                                height = 32.dp,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CategoryRankingList(
+                        ranking = ranking,
+                        comparisonMap = comparisonMap,
+                        isIncome = isCategoryIncome,
+                        categories = allCategories,
+                        onCategoryClick = { displayName ->
+                            // 点击发生在滚动回调异步保存之前，直接同步记录当前位置，避免返回时回到顶部。
+                            viewModel.skipNextReset(scrollState.value)
+                            val (startTime, endTime) = computeStatsTimeRange(mode, selectedDate)
+                            if (showDetail) {
+                                val category = allCategories.firstOrNull {
+                                    it.parentName != null && "${it.parentName}-${it.name}" == displayName
+                                }
+                                if (category != null) {
+                                    onNavigateToCategoryRecords(category.name, false, startTime, endTime, isCategoryIncome)
+                                }
+                            } else {
+                                onNavigateToCategoryRecords(displayName, true, startTime, endTime, isCategoryIncome)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    LedgerMiuixTabRowWithContour(
-                    tabs = listOf("支出", "收入"),
-                    selectedTabIndex = if (isCategoryIncome) 1 else 0,
-                    onTabSelected = { index ->
-                        val income = index == 1
-                        if (income != isCategoryIncome) viewModel.toggleCategoryType()
-                    },
-                    modifier = Modifier.width(108.dp),
-                    height = 32.dp,
-                )
                 }
             }
-            Spacer(modifier = Modifier.height(d.spacingMd))
-
-            CategoryRankingList(
-                ranking = ranking,
-                comparisonMap = comparisonMap,
-                isIncome = isCategoryIncome,
-                categories = allCategories,
-                onCategoryClick = { displayName ->
-                    // 点击发生在滚动回调异步保存之前，直接同步记录当前位置，避免返回时回到顶部。
-                    viewModel.skipNextReset(scrollState.value)
-                    val (startTime, endTime) = computeStatsTimeRange(mode, selectedDate)
-                    if (showDetail) {
-                        val category = allCategories.firstOrNull {
-                            it.parentName != null && "${it.parentName}-${it.name}" == displayName
-                        }
-                        if (category != null) {
-                            onNavigateToCategoryRecords(category.name, false, startTime, endTime, isCategoryIncome)
-                        }
-                    } else {
-                        onNavigateToCategoryRecords(displayName, true, startTime, endTime, isCategoryIncome)
-                    }
-                },
-                modifier = Modifier.padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal)
-            )
 
             // 与总览 LazyColumn 的 contentPadding 保持同一层级：底部安全区
             // 必须属于可滚动内容，滚动到末尾时明细才能停在悬浮底栏上方。
@@ -732,14 +772,14 @@ fun CategoryRankingList(
 fun SimpleBarChart(data: List<Float>, labels: List<String>, isIncome: Boolean, mode: StatsMode = StatsMode.RECENT) {
     val d = MaterialTheme.dimens
     val maxData = data.maxOrNull()?.coerceAtLeast(1f) ?: 1f
-    val animateProgress = remember { Animatable(0f) }
-    var selectedBarIndex by remember { mutableStateOf(-1) }
+    // Keyed on data/mode/isIncome so switching never paints one stale frame at progress = 1f.
+    val animateProgress = remember(data, mode, isIncome) { Animatable(0f) }
+    var selectedBarIndex by remember(data, mode, isIncome) { mutableIntStateOf(-1) }
 
-    LaunchedEffect(data) {
-        animateProgress.snapTo(0f)
+    LaunchedEffect(animateProgress) {
         animateProgress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
         )
     }
 
@@ -896,7 +936,7 @@ fun SimpleBarChart(data: List<Float>, labels: List<String>, isIncome: Boolean, m
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "${if (isIncome) "收入" else "支出"} ${String.format("%.2f", value)}",
-                                style = MiuixTheme.textStyles.body1,
+                                style = MiuixTheme.textStyles.body1.tabularNumbers(),
                                 fontWeight = FontWeight.Bold,
                                 color = LedgerUiTheme.colorScheme.inverseOnSurface
                             )
