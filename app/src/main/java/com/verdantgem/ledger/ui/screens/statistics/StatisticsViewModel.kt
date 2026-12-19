@@ -32,6 +32,23 @@ data class CategoryComparisonInfo(
     val previousAmount: Float
 )
 
+internal fun shiftStatsDate(current: Calendar, mode: StatsMode, amount: Int): Calendar {
+    val newDate = current.clone() as Calendar
+    when (mode) {
+        StatsMode.MONTH -> {
+            newDate.set(Calendar.DAY_OF_MONTH, 1)
+            newDate.add(Calendar.MONTH, amount)
+        }
+        StatsMode.YEAR -> {
+            newDate.set(Calendar.MONTH, 0)
+            newDate.set(Calendar.DAY_OF_MONTH, 1)
+            newDate.add(Calendar.YEAR, amount)
+        }
+        StatsMode.RECENT -> Unit
+    }
+    return newDate
+}
+
 @HiltViewModel
 class StatisticsViewModel @Inject constructor(
     private val repository: LedgerRepository
@@ -412,13 +429,7 @@ class StatisticsViewModel @Inject constructor(
     }
 
     fun adjustDate(amount: Int) {
-        val newDate = _selectedDate.value.clone() as Calendar
-        when (_mode.value) {
-            StatsMode.MONTH -> newDate.add(Calendar.MONTH, amount)
-            StatsMode.YEAR -> newDate.add(Calendar.YEAR, amount)
-            else -> {}
-        }
-        _selectedDate.value = newDate
+        _selectedDate.value = shiftStatsDate(_selectedDate.value, _mode.value, amount)
     }
 
     private var skipNextReset = false

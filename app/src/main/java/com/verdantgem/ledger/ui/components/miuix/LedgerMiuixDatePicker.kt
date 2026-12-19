@@ -367,6 +367,175 @@ fun LedgerMiuixDateTimePickerDialog(
     }
 }
 
+/**
+ * 统计页与通用月选择弹窗：使用 [LedgerMiuixDialog] + Miuix 原生 [NumberPicker]
+ * 双列年月滚轮，保持常驻组合树并通过 `show` 同步外部值与重置草稿。
+ */
+@Composable
+fun LedgerMiuixMonthPickerDialog(
+    show: Boolean = true,
+    currentYear: Int,
+    currentMonth: Int,
+    onConfirm: (year: Int, month: Int) -> Unit,
+    onDismiss: () -> Unit,
+    renderInRootScaffold: Boolean = true,
+) {
+    val today = remember(show) { Calendar.getInstance() }
+    val todayYear = today.get(Calendar.YEAR)
+    val todayMonth = today.get(Calendar.MONTH)
+    var selectedYear by remember { mutableIntStateOf(currentYear) }
+    var selectedMonth by remember { mutableIntStateOf(currentMonth.coerceIn(0, 11)) }
+
+    LaunchedEffect(show, currentYear, currentMonth) {
+        if (show) {
+            selectedYear = currentYear
+            selectedMonth = currentMonth.coerceIn(0, 11)
+        }
+    }
+
+    val yearRange = remember(todayYear, currentYear) {
+        minOf(todayYear - 30, currentYear - 5)..maxOf(todayYear + 10, currentYear + 5)
+    }
+    val isCurrentMonth = selectedYear == todayYear && selectedMonth == todayMonth
+
+    LedgerMiuixDialog(
+        show = show,
+        title = "选择月份",
+        backgroundColor = MiuixTheme.colorScheme.surface,
+        onDismissRequest = onDismiss,
+        renderInRootScaffold = renderInRootScaffold,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NumberPicker(
+                    value = selectedYear.coerceIn(yearRange),
+                    onValueChange = { selectedYear = it },
+                    range = yearRange,
+                    label = { "${it}年" },
+                    visibleItemCount = 5,
+                    wrapAround = false,
+                    textStyle = MiuixTheme.textStyles.title4.tabularNumbers(),
+                    modifier = Modifier.weight(1.2f),
+                )
+                NumberPicker(
+                    value = (selectedMonth + 1).coerceIn(1, 12),
+                    onValueChange = { selectedMonth = it - 1 },
+                    range = 1..12,
+                    label = { "${it}月" },
+                    visibleItemCount = 5,
+                    wrapAround = true,
+                    textStyle = MiuixTheme.textStyles.title4.tabularNumbers(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                LedgerMiuixTextButton(
+                    text = if (isCurrentMonth) "已是本月" else "回到本月",
+                    onClick = {
+                        selectedYear = todayYear
+                        selectedMonth = todayMonth
+                    },
+                    enabled = !isCurrentMonth,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            LedgerMiuixDialogActionRow(
+                onDismiss = onDismiss,
+                dismissText = "取消",
+                onConfirm = { onConfirm(selectedYear, selectedMonth) },
+                confirmText = "确定",
+            )
+        }
+    }
+}
+
+/**
+ * 统计页与通用年选择弹窗：使用 [LedgerMiuixDialog] + Miuix 原生 [NumberPicker]
+ * 单列年份滚轮，保持常驻组合树并通过 `show` 同步外部值与重置草稿。
+ */
+@Composable
+fun LedgerMiuixYearPickerDialog(
+    show: Boolean = true,
+    currentYear: Int,
+    onConfirm: (year: Int) -> Unit,
+    onDismiss: () -> Unit,
+    renderInRootScaffold: Boolean = true,
+) {
+    val todayYear = remember(show) { Calendar.getInstance().get(Calendar.YEAR) }
+    var selectedYear by remember { mutableIntStateOf(currentYear) }
+
+    LaunchedEffect(show, currentYear) {
+        if (show) {
+            selectedYear = currentYear
+        }
+    }
+
+    val yearRange = remember(todayYear, currentYear) {
+        minOf(todayYear - 30, currentYear - 5)..maxOf(todayYear + 10, currentYear + 5)
+    }
+    val isCurrentYear = selectedYear == todayYear
+
+    LedgerMiuixDialog(
+        show = show,
+        title = "选择年份",
+        backgroundColor = MiuixTheme.colorScheme.surface,
+        onDismissRequest = onDismiss,
+        renderInRootScaffold = renderInRootScaffold,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                NumberPicker(
+                    value = selectedYear.coerceIn(yearRange),
+                    onValueChange = { selectedYear = it },
+                    range = yearRange,
+                    label = { "${it}年" },
+                    visibleItemCount = 5,
+                    wrapAround = false,
+                    textStyle = MiuixTheme.textStyles.title4.tabularNumbers(),
+                    modifier = Modifier.width(160.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                LedgerMiuixTextButton(
+                    text = if (isCurrentYear) "已是今年" else "回到今年",
+                    onClick = { selectedYear = todayYear },
+                    enabled = !isCurrentYear,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            LedgerMiuixDialogActionRow(
+                onDismiss = onDismiss,
+                dismissText = "取消",
+                onConfirm = { onConfirm(selectedYear) },
+                confirmText = "确定",
+            )
+        }
+    }
+}
+
 @Composable
 private fun TimeWheelSelector(
     hour: Int,

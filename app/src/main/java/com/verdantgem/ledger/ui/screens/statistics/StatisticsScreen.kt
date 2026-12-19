@@ -3,16 +3,13 @@ import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppBar
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTextButton as TextButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixLinearProgressIndicator as LinearProgressIndicator
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixIconButton as IconButton
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCompactTabRow as CompactTabRow
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialog
-import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixDialogActionRow
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixMonthPickerDialog
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTabRowWithContour
-import com.verdantgem.ledger.ui.components.miuix.LocalLedgerGlassControlsEnabled
+import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixYearPickerDialog
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -29,6 +26,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,7 +43,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.nativeCanvas
 import android.graphics.Paint
@@ -52,7 +50,6 @@ import androidx.compose.ui.graphics.toArgb
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
-import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -71,143 +68,81 @@ import com.verdantgem.ledger.ui.theme.tabularNumbers
 import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.text.SimpleDateFormat
 import java.util.*
 
+/**
+ * 统计页周期快速切换胶囊：左右箭头快速加减月/年，中间日期胶囊点击打开玻璃年月选择器。
+ */
 @Composable
-fun MonthPickerDialog(
-    show: Boolean = true,
-    currentYear: Int,
-    currentMonth: Int,
-    onConfirm: (year: Int, month: Int) -> Unit,
-    onDismiss: () -> Unit
+private fun StatisticsPeriodStepper(
+    label: String,
+    previousDescription: String,
+    nextDescription: String,
+    pickerDescription: String,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onPickDate: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var selectedYear by remember { mutableStateOf(currentYear) }
-    var selectedMonth by remember { mutableStateOf(currentMonth) }
-    val months = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月")
-
-    LedgerMiuixDialog(
-        show = show,
-        onDismissRequest = onDismiss,
-        backgroundColor = LedgerUiTheme.colorScheme.surface,
-        renderInRootScaffold = true,
+    Row(
+        modifier = modifier
+            .height(34.dp)
+            .clip(CircleShape)
+            .background(MiuixTheme.colorScheme.surfaceVariant)
+            .padding(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
-        Column(
-            modifier = Modifier.padding(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Surface(
+            onClick = onPrevious,
+            shape = CircleShape,
+            color = Color.Transparent,
+            modifier = Modifier.size(width = 30.dp, height = 28.dp),
         ) {
-            Text("选择月份", fontWeight = FontWeight.Bold, style = MiuixTheme.textStyles.title4)
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { selectedYear-- }) {
-                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward), contentDescription = "上一年")
-                }
-                Text(
-                    text = "${selectedYear}年",
-                    style = MiuixTheme.textStyles.title4,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(80.dp),
-                    textAlign = TextAlign.Center
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
+                    contentDescription = previousDescription,
+                    modifier = Modifier.size(16.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
                 )
-                IconButton(onClick = { selectedYear++ }) {
-                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward), contentDescription = "下一年")
-                }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            val monthRows = months.chunked(3)
-            monthRows.forEach { row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    row.forEach { month ->
-                        val index = months.indexOf(month)
-                        Surface(
-                            onClick = { selectedMonth = index },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (index == selectedMonth) {
-                                LedgerUiTheme.colorScheme.primary.copy(
-                                    alpha = if (glassControlsEnabled) 0.72f else 1f,
-                                )
-                            } else {
-                                LedgerUiTheme.colorScheme.surfaceVariant.copy(
-                                    alpha = if (glassControlsEnabled) 0.42f else 1f,
-                                )
-                            },
-                            modifier = Modifier.size(width = 72.dp, height = 40.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = month,
-                                    fontWeight = if (index == selectedMonth) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (index == selectedMonth) LedgerUiTheme.colorScheme.onPrimary else LedgerUiTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            LedgerMiuixDialogActionRow(
-                onDismiss = onDismiss,
-                dismissText = "取消",
-                onConfirm = { onConfirm(selectedYear, selectedMonth) },
-                confirmText = "确定",
-            )
         }
-    }
-}
-
-@Composable
-fun YearPickerDialog(
-    show: Boolean = true,
-    currentYear: Int,
-    onConfirm: (year: Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var selectedYear by remember { mutableStateOf(currentYear) }
-
-    LedgerMiuixDialog(
-        show = show,
-        onDismissRequest = onDismiss,
-        backgroundColor = LedgerUiTheme.colorScheme.surface,
-        renderInRootScaffold = true,
-    ) {
-        Column(
-            modifier = Modifier.padding(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Surface(
+            onClick = onPickDate,
+            shape = CircleShape,
+            color = MiuixTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxHeight()
+                .semantics { contentDescription = pickerDescription },
         ) {
-            Text("选择年份", fontWeight = FontWeight.Bold, style = MiuixTheme.textStyles.title4)
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier.padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                IconButton(onClick = { selectedYear-- }) {
-                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward), contentDescription = "上一年")
-                }
                 Text(
-                    text = "${selectedYear}年",
-                    style = MiuixTheme.textStyles.title2,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.width(120.dp),
-                    textAlign = TextAlign.Center
+                    text = label,
+                    style = MiuixTheme.textStyles.body2.tabularNumbers(),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
                 )
-                IconButton(onClick = { selectedYear++ }) {
-                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward), contentDescription = "下一年")
-                }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            LedgerMiuixDialogActionRow(
-                onDismiss = onDismiss,
-                dismissText = "取消",
-                onConfirm = { onConfirm(selectedYear) },
-                confirmText = "确定",
-            )
+        }
+        Surface(
+            onClick = onNext,
+            shape = CircleShape,
+            color = Color.Transparent,
+            modifier = Modifier.size(width = 30.dp, height = 28.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                    contentDescription = nextDescription,
+                    modifier = Modifier.size(16.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }
@@ -346,6 +281,12 @@ fun StatisticsScreen(
     val allCategories by viewModel.allCategories.collectAsState()
     val topAppBarScrollBehavior = MiuixScrollBehavior()
     var showDatePicker by remember { mutableStateOf(false) }
+    // 不使用 rememberScrollState()：它带有 rememberSaveable，会让普通返回也恢复旧位置。
+    // 只有分类明细跳转由 ViewModel 显式恢复，其他界面返回保持从顶部开始。
+    val scrollState = remember { ScrollState(0) }
+    val isContentScrolled by remember {
+        derivedStateOf { scrollState.value > 0 }
+    }
 
     LaunchedEffect(showDatePicker, mode) {
         onDatePickerVisibilityChanged(showDatePicker && mode != StatsMode.RECENT)
@@ -365,6 +306,7 @@ fun StatisticsScreen(
                 title = { },
                 largeTitleText = "收支统计",
                 scrollBehavior = topAppBarScrollBehavior,
+                isContentScrolled = isContentScrolled,
                 windowInsets = WindowInsets.statusBars
             )
         },
@@ -373,9 +315,6 @@ fun StatisticsScreen(
         // ScrollState 的初始值会在内容测量前应用；此时 maxValue 还是 0，
         // 返回分类明细页时保存的偏移量会被归零。先创建正常状态，等内容测量完成后再恢复。
         val restoredScrollPosition = remember { viewModel.consumeScrollPosition() }
-        // 不使用 rememberScrollState()：它带有 rememberSaveable，会让普通返回也恢复旧位置。
-        // 只有分类明细跳转由 ViewModel 显式恢复，其他界面返回保持从顶部开始。
-        val scrollState = remember { ScrollState(0) }
         LaunchedEffect(restoredScrollPosition) {
             val target = restoredScrollPosition ?: return@LaunchedEffect
             if (target <= 0) return@LaunchedEffect
@@ -387,13 +326,12 @@ fun StatisticsScreen(
         }
         Column(
             modifier = Modifier
-                .padding(padding)
                 .fillMaxSize()
                 .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                 .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(padding.calculateTopPadding() + 6.dp))
 
             CompactTabRow(
                 tabs = listOf("日常", "月", "年"),
@@ -482,32 +420,22 @@ fun StatisticsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (mode != StatsMode.RECENT) {
-                            val dateFormat = if (mode == StatsMode.MONTH)
-                                SimpleDateFormat("yyyy年MM月", Locale.US)
-                            else
-                                SimpleDateFormat("yyyy年", Locale.US)
-
-                            Surface(
-                                onClick = { showDatePicker = true },
-                                shape = RoundedCornerShape(HyperOs4Tokens.Shape.surface),
-                                color = Color.Transparent,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = dateFormat.format(selectedDate.time),
-                                        style = MiuixTheme.textStyles.subtitle.tabularNumbers(),
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Icon(
-                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandMore1),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
+                            val year = selectedDate.get(Calendar.YEAR)
+                            val month = selectedDate.get(Calendar.MONTH)
+                            val periodLabel = if (mode == StatsMode.MONTH) {
+                                "%04d年%02d月".format(year, month + 1)
+                            } else {
+                                "%04d年".format(year)
                             }
+                            StatisticsPeriodStepper(
+                                label = periodLabel,
+                                previousDescription = if (mode == StatsMode.MONTH) "上个月" else "上一年",
+                                nextDescription = if (mode == StatsMode.MONTH) "下个月" else "下一年",
+                                pickerDescription = if (mode == StatsMode.MONTH) "选择月份" else "选择年份",
+                                onPrevious = { viewModel.adjustDate(-1) },
+                                onNext = { viewModel.adjustDate(1) },
+                                onPickDate = { showDatePicker = true },
+                            )
                             Spacer(modifier = Modifier.width(d.spacingSm))
                         }
 
@@ -537,7 +465,7 @@ fun StatisticsScreen(
                 }
             }
 
-            MonthPickerDialog(
+            LedgerMiuixMonthPickerDialog(
                 show = showDatePicker && mode == StatsMode.MONTH,
                 currentYear = selectedDate.get(Calendar.YEAR),
                 currentMonth = selectedDate.get(Calendar.MONTH),
@@ -550,9 +478,10 @@ fun StatisticsScreen(
                     )
                     showDatePicker = false
                 },
-                onDismiss = { showDatePicker = false }
+                onDismiss = { showDatePicker = false },
+                renderInRootScaffold = true,
             )
-            YearPickerDialog(
+            LedgerMiuixYearPickerDialog(
                 show = showDatePicker && mode == StatsMode.YEAR,
                 currentYear = selectedDate.get(Calendar.YEAR),
                 onConfirm = { year ->
@@ -564,7 +493,8 @@ fun StatisticsScreen(
                     )
                     showDatePicker = false
                 },
-                onDismiss = { showDatePicker = false }
+                onDismiss = { showDatePicker = false },
+                renderInRootScaffold = true,
             )
 
 @Composable
@@ -761,7 +691,7 @@ fun CategoryRankingList(
             // 必须属于可滚动内容，滚动到末尾时明细才能停在悬浮底栏上方。
             Spacer(
                 modifier = Modifier.height(
-                    contentBottomPadding + d.spacingMd + d.spacingXl
+                    contentBottomPadding + padding.calculateBottomPadding() + d.spacingMd + d.spacingXl
                 )
             )
         }
