@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +79,10 @@ fun CategoryEditDetailScreen(
     var icon by remember(category) { mutableStateOf(category.icon) }
     var showIconPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    val isContentScrolled by remember {
+        derivedStateOf { scrollState.value > 0 }
+    }
 
     val promptCount = remember(category) {
         category.prompts.split(",").map { it.trim() }.count { it.isNotEmpty() }
@@ -95,6 +100,7 @@ fun CategoryEditDetailScreen(
                 windowInsets = WindowInsets.statusBars,
                 title = { Text("编辑分类") },
                 titleText = "编辑分类",
+                isContentScrolled = isContentScrolled,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -145,11 +151,12 @@ fun CategoryEditDetailScreen(
     ) { padding ->
         Column(
             modifier = Modifier
-                .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp, bottom = 24.dp),
+                .padding(bottom = padding.calculateBottomPadding())
+                .verticalScroll(scrollState)
+                .padding(bottom = 24.dp),
         ) {
+            Spacer(modifier = Modifier.height(padding.calculateTopPadding() + 8.dp))
             // 实时预览卡
             Card(
                 modifier = Modifier

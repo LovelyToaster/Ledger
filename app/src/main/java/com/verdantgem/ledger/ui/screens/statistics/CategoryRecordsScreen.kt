@@ -2,6 +2,7 @@ package com.verdantgem.ledger.ui.screens.statistics
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,6 +40,10 @@ fun CategoryRecordsScreen(
     val pagingItems = viewModel.pagedItems.collectAsLazyPagingItems()
     val allCategories by viewModel.allCategories.collectAsState()
     val dateFormat = SimpleDateFormat("MM-dd HH:mm", Locale.US)
+    val listState = rememberLazyListState()
+    val isListScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
+    }
 
     Scaffold(
         topBar = {
@@ -50,6 +55,7 @@ fun CategoryRecordsScreen(
                     )
                 },
                 titleText = viewModel.categoryName,
+                isContentScrolled = isListScrolled,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -83,12 +89,15 @@ fun CategoryRecordsScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 8.dp),
+                contentPadding = PaddingValues(
+                    top = padding.calculateTopPadding() + 8.dp,
+                    bottom = padding.calculateBottomPadding() + 8.dp,
+                ),
             ) {
                 items(pagingItems.itemCount) { index ->
                     val record = pagingItems[index]

@@ -30,6 +30,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -62,6 +63,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -160,6 +162,10 @@ fun DashboardScreen(
     val topAppBarScrollBehavior = MiuixScrollBehavior(
         canScroll = { !isSearchExpanded && !isSelectionMode }
     )
+    val listState = rememberLazyListState()
+    val isListScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
+    }
 
     LaunchedEffect(pendingQuickRecordOpen) {
         if (pendingQuickRecordOpen) {
@@ -231,6 +237,7 @@ fun DashboardScreen(
                     TopAppBar(
                         title = { Text("已选中 ${selectedIds.size} 项") },
                         titleText = "已选中 ${selectedIds.size} 项",
+                        isContentScrolled = isListScrolled,
                         navigationIcon = {
                             IconButton(onClick = { viewModel.exitSelectionMode() }) {
                                 Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1), contentDescription = "取消")
@@ -281,12 +288,14 @@ fun DashboardScreen(
                             }
                         },
                         centerComposableTitle = true,
+                        isContentScrolled = isListScrolled,
                     )
                 } else {
                     TopAppBar(
                         title = { },
                         largeTitleText = "我的账本",
                         scrollBehavior = topAppBarScrollBehavior,
+                        isContentScrolled = isListScrolled,
                         actions = {
                             IconButton(onClick = { viewModel.triggerSync() }) {
                                 if (isSyncing) {
@@ -309,34 +318,35 @@ fun DashboardScreen(
                 }
             },
             ) { padding ->
-                Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
-                    .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal)
-            ) {
-                BudgetCardPager(
-                    expense = monthlyExpense,
-                    income = monthlyIncome,
-                    surplus = monthlySurplus,
-                    budget = overallBudget,
-                    categoryBudgets = categoryBudgets,
-                    allCategories = allCategories,
-                    usages = budgetUsages,
-                    resetKey = dashboardEntryKey,
-                    onClick = onNavigateToBudget
-                )
-                Spacer(modifier = Modifier.height(d.spacingLg))
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxSize()
+                        .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                     verticalArrangement = Arrangement.spacedBy(d.spacingSm),
                     contentPadding = PaddingValues(
-                        bottom = innerPadding.calculateBottomPadding() + d.spacingMd
-                    )
+                        start = HyperOs4Tokens.Spacing.pageHorizontal,
+                        end = HyperOs4Tokens.Spacing.pageHorizontal,
+                        top = padding.calculateTopPadding(),
+                        bottom = innerPadding.calculateBottomPadding() + d.spacingMd,
+                    ),
                 ) {
+                    item(key = "budget_pager") {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            BudgetCardPager(
+                                expense = monthlyExpense,
+                                income = monthlyIncome,
+                                surplus = monthlySurplus,
+                                budget = overallBudget,
+                                categoryBudgets = categoryBudgets,
+                                allCategories = allCategories,
+                                usages = budgetUsages,
+                                resetKey = dashboardEntryKey,
+                                onClick = onNavigateToBudget,
+                            )
+                            Spacer(modifier = Modifier.height((d.spacingLg - d.spacingSm).coerceAtLeast(0.dp)))
+                        }
+                    }
                     items(
                         count = pagingItems.itemCount,
                         key = pagingItems.itemKey { item ->
@@ -431,7 +441,6 @@ fun DashboardScreen(
                         }
                     }
                 }
-            }
 
             // 悬浮弹层需要注册到当前 Miuix Scaffold 的弹层宿主，因此放在
             // Scaffold 内容作用域内，同时保持 show=false 时仍在组合树中。
@@ -974,6 +983,7 @@ private fun BudgetCardPager(
     val pagerScope = rememberCoroutineScope()
     // 两页共用一个紧凑视口，避免第一页因第二页的内容被额外撑高。
     val pagerHeight = 264.dp
+    var lastResetKey by rememberSaveable { mutableIntStateOf(resetKey) }
 
     LaunchedEffect(pageCount) {
         if (pagerState.currentPage >= pageCount) {
@@ -981,8 +991,11 @@ private fun BudgetCardPager(
         }
     }
     LaunchedEffect(resetKey) {
-        if (pagerState.currentPage != 0) {
-            pagerState.scrollToPage(0)
+        if (resetKey != lastResetKey) {
+            lastResetKey = resetKey
+            if (pagerState.currentPage != 0) {
+                pagerState.scrollToPage(0)
+            }
         }
     }
 

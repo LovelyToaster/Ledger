@@ -6,6 +6,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -36,12 +39,17 @@ fun AboutScreen(
 ) {
     val d = MaterialTheme.dimens
     val topAppBarScrollBehavior = MiuixScrollBehavior()
+    val scrollState = rememberScrollState()
+    val isContentScrolled by remember {
+        derivedStateOf { scrollState.value > 0 }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { },
                 largeTitleText = "关于",
                 scrollBehavior = topAppBarScrollBehavior,
+                isContentScrolled = isContentScrolled,
                 windowInsets = WindowInsets.statusBars,
             )
         },
@@ -49,14 +57,13 @@ fun AboutScreen(
     ) { padding ->
         Column(
             modifier = Modifier
-                .padding(padding)
                 .fillMaxSize()
                 .padding(horizontal = d.spacingMd)
-                .padding(bottom = contentBottomPadding)
                 .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Spacer(modifier = Modifier.height(padding.calculateTopPadding()))
             Surface(
                 modifier = Modifier.size(80.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -101,6 +108,7 @@ fun AboutScreen(
                     onClick = onNavigateToSettings,
                 )
             }
+            Spacer(modifier = Modifier.height(contentBottomPadding + padding.calculateBottomPadding() + d.spacingMd))
         }
     }
 }

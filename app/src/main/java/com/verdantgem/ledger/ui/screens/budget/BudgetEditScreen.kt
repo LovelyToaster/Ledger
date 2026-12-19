@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,12 +111,17 @@ fun BudgetEditScreen(
     var pickerOpen by remember { mutableStateOf(false) }
     var editorTarget by remember { mutableStateOf<BudgetEditorTarget?>(null) }
     var deleteTarget by remember { mutableStateOf<Budget?>(null) }
+    val listState = rememberLazyListState()
+    val isListScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("预算管理", fontWeight = FontWeight.Bold) },
                 titleText = "预算管理",
+                isContentScrolled = isListScrolled,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -127,15 +134,16 @@ fun BudgetEditScreen(
         },
     ) { padding ->
         Box(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    horizontal = d.spacingMd,
-                    vertical = d.spacingMd,
+                    start = d.spacingMd,
+                    end = d.spacingMd,
+                    top = padding.calculateTopPadding() + d.spacingMd,
+                    bottom = padding.calculateBottomPadding() + d.spacingMd,
                 ),
                 verticalArrangement = Arrangement.spacedBy(d.spacingMd),
             ) {

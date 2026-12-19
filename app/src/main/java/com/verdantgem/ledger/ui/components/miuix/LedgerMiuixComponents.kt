@@ -98,6 +98,7 @@ import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassDialogSurface
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.layout.DialogMotion
@@ -200,46 +201,103 @@ fun LedgerMiuixTopAppBar(
     titleStartPadding: Dp? = null,
     titleEndPadding: Dp? = null,
     centerComposableTitle: Boolean = false,
+    progressiveBlur: Boolean = true,
+    isContentScrolled: Boolean? = null,
 ) {
     // colors and windowInsets are accepted for source compatibility with the old
     // Material 3 call sites. Layout and painting are provided by Miuix itself.
     @Suppress("UNUSED_VARIABLE")
     val ignoredParameters = colors to windowInsets
     val topBarBackdrop = LocalLedgerGlassTopBarBackdrop.current
+    val bandColor = MiuixTheme.colorScheme.background
+    val topBarBandBrush = remember(bandColor) {
+        GlassTopAppBarDefaults.bandBrush(bandColor)
+    }
     Box(
         modifier = modifier.fillMaxWidth(),
     ) {
         if (topBarBackdrop != null) {
             if (largeTitleText != null) {
-                GlassTopAppBar(
-                    title = titleText ?: largeTitleText,
-                    largeTitle = largeTitleText,
-                    backdrop = topBarBackdrop,
-                    scrollBehavior = scrollBehavior,
-                    defaultWindowInsetsPadding = true,
-                    navigationIcon = navigationIcon ?: {},
-                    actions = actions,
-                )
+                if (isContentScrolled != null) {
+                    GlassTopAppBar(
+                        title = titleText ?: largeTitleText,
+                        isContentScrolled = isContentScrolled,
+                        largeTitle = largeTitleText,
+                        progressiveBlur = progressiveBlur,
+                        backdrop = topBarBackdrop,
+                        scrollBehavior = scrollBehavior,
+                        bandBrush = topBarBandBrush,
+                        defaultWindowInsetsPadding = true,
+                        navigationIcon = navigationIcon ?: {},
+                        actions = actions,
+                    )
+                } else {
+                    GlassTopAppBar(
+                        title = titleText ?: largeTitleText,
+                        largeTitle = largeTitleText,
+                        progressiveBlur = progressiveBlur,
+                        backdrop = topBarBackdrop,
+                        scrollBehavior = scrollBehavior,
+                        bandBrush = topBarBandBrush,
+                        defaultWindowInsetsPadding = true,
+                        navigationIcon = navigationIcon ?: {},
+                        actions = actions,
+                    )
+                }
             } else if (titleText != null) {
-                GlassTopAppBar(
-                    title = titleText,
-                    expandable = false,
-                    backdrop = topBarBackdrop,
-                    scrollBehavior = scrollBehavior,
-                    defaultWindowInsetsPadding = true,
-                    navigationIcon = navigationIcon ?: {},
-                    actions = actions,
-                )
+                if (isContentScrolled != null) {
+                    GlassTopAppBar(
+                        title = titleText,
+                        isContentScrolled = isContentScrolled,
+                        expandable = false,
+                        progressiveBlur = progressiveBlur,
+                        backdrop = topBarBackdrop,
+                        scrollBehavior = scrollBehavior,
+                        bandBrush = topBarBandBrush,
+                        defaultWindowInsetsPadding = true,
+                        navigationIcon = navigationIcon ?: {},
+                        actions = actions,
+                    )
+                } else {
+                    GlassTopAppBar(
+                        title = titleText,
+                        expandable = false,
+                        progressiveBlur = progressiveBlur,
+                        backdrop = topBarBackdrop,
+                        scrollBehavior = scrollBehavior,
+                        bandBrush = topBarBandBrush,
+                        defaultWindowInsetsPadding = true,
+                        navigationIcon = navigationIcon ?: {},
+                        actions = actions,
+                    )
+                }
             } else {
-                GlassTopAppBar(
-                    title = "",
-                    expandable = false,
-                    backdrop = topBarBackdrop,
-                    scrollBehavior = scrollBehavior,
-                    defaultWindowInsetsPadding = true,
-                    navigationIcon = navigationIcon ?: {},
-                    actions = actions,
-                )
+                if (isContentScrolled != null) {
+                    GlassTopAppBar(
+                        title = "",
+                        isContentScrolled = isContentScrolled,
+                        expandable = false,
+                        progressiveBlur = progressiveBlur,
+                        backdrop = topBarBackdrop,
+                        scrollBehavior = scrollBehavior,
+                        bandBrush = topBarBandBrush,
+                        defaultWindowInsetsPadding = true,
+                        navigationIcon = navigationIcon ?: {},
+                        actions = actions,
+                    )
+                } else {
+                    GlassTopAppBar(
+                        title = "",
+                        expandable = false,
+                        progressiveBlur = progressiveBlur,
+                        backdrop = topBarBackdrop,
+                        scrollBehavior = scrollBehavior,
+                        bandBrush = topBarBandBrush,
+                        defaultWindowInsetsPadding = true,
+                        navigationIcon = navigationIcon ?: {},
+                        actions = actions,
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

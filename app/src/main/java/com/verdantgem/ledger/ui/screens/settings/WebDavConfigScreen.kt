@@ -57,6 +57,10 @@ fun WebDavConfigScreen(
     var showDialog by remember { mutableStateOf(false) }
     var showIdentityDialog by remember { mutableStateOf(false) }
     var showRebuildDialog by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    val isContentScrolled by remember {
+        derivedStateOf { scrollState.value > 0 }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -74,6 +78,7 @@ fun WebDavConfigScreen(
             TopAppBar(
                 title = { Text("数据同步设置") },
                 titleText = "数据同步设置",
+                isContentScrolled = isContentScrolled,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -87,11 +92,11 @@ fun WebDavConfigScreen(
     ) { padding ->
         Column(
             modifier = Modifier
-                .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal, vertical = 16.dp),
+                .verticalScroll(scrollState)
+                .padding(horizontal = HyperOs4Tokens.Spacing.pageHorizontal),
         ) {
+            Spacer(modifier = Modifier.height(padding.calculateTopPadding() + 16.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = HyperOs4Tokens.Shape.card,
@@ -234,6 +239,7 @@ fun WebDavConfigScreen(
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(padding.calculateBottomPadding() + 16.dp))
         }
 
         // 弹层位于当前 Scaffold 内容作用域内，确保 Miuix host 可见，

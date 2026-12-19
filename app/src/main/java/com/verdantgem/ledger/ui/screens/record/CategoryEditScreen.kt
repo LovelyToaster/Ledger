@@ -28,12 +28,14 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -116,6 +118,10 @@ fun CategoryEditScreen(
     val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var showMoreMenu by remember { mutableStateOf(false) }
     val moreAnchor = rememberGlassPopupAnchor()
+    val listState = rememberLazyListState()
+    val isListScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
+    }
     val menuBackdrop = if (isRuntimeShaderSupported()) {
         rememberLayerBackdrop(backgroundColor = LedgerUiTheme.colorScheme.background)
     } else {
@@ -132,6 +138,7 @@ fun CategoryEditScreen(
         topBar = {
             TopAppBar(
                 centerComposableTitle = true,
+                isContentScrolled = isListScrolled,
                 title = {
                     LedgerMiuixTabRowWithContour(
                         tabs = listOf("支出", "收入"),
@@ -183,10 +190,12 @@ fun CategoryEditScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         LazyColumn(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(top = 8.dp, bottom = navBottomPadding + 24.dp),
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = maxOf(navBottomPadding, padding.calculateBottomPadding()) + 24.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (parentCategories.isEmpty()) {
