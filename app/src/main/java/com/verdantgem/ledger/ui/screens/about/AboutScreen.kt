@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.verdantgem.ledger.BuildConfig
+import com.verdantgem.ledger.data.remote.LedgerUpdateState
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixCard as Card
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixScaffold as Scaffold
 import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixSurface as Surface
@@ -27,14 +28,17 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun AboutScreen(
+internal fun AboutScreen(
     contentBottomPadding: Dp = 0.dp,
+    updateState: LedgerUpdateState,
+    onCheckUpdate: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
     val d = MaterialTheme.dimens
@@ -97,6 +101,24 @@ fun AboutScreen(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 16.dp,
             ) {
+                ArrowPreference(
+                    title = "检查更新",
+                    startAction = {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
+                            contentDescription = null,
+                        )
+                    },
+                    summary = when {
+                        updateState.progress != null -> "正在下载 · ${updateState.progress}%"
+                        updateState.apk != null -> "安装包已就绪"
+                        updateState.checking -> "正在检查"
+                        updateState.checkMessage != null -> updateState.checkMessage
+                        updateState.release != null -> "可更新至 ${updateState.release.versionName}"
+                        else -> null
+                    },
+                    onClick = onCheckUpdate,
+                )
                 ArrowPreference(
                     title = "设置",
                     startAction = {

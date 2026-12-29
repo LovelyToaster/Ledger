@@ -70,6 +70,10 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.verdantgem.ledger.data.remote.LedgerUpdateManager
+import com.verdantgem.ledger.ui.screens.about.LedgerUpdateDialog
+import javax.inject.Inject
 import dagger.hilt.android.AndroidEntryPoint
 import com.verdantgem.ledger.ui.AppTransitions
 import com.verdantgem.ledger.ui.screens.statistics.CategoryRecordsScreen
@@ -77,6 +81,8 @@ import java.net.URLEncoder
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject internal lateinit var updateManager: LedgerUpdateManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -91,6 +97,7 @@ class MainActivity : ComponentActivity() {
                 val categories by categoryViewModel.allCategories.collectAsState()
 
                 LedgerTheme(themeMode = themeMode) {
+                val updateState by updateManager.state.collectAsStateWithLifecycle()
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
@@ -265,6 +272,8 @@ class MainActivity : ComponentActivity() {
                         composable("about") {
                             com.verdantgem.ledger.ui.screens.about.AboutScreen(
                                 contentBottomPadding = bottomBarPadding.calculateBottomPadding(),
+                                updateState = updateState,
+                                onCheckUpdate = updateManager::openOrCheck,
                                 onNavigateToSettings = { navController.navigate("settings") }
                             )
                         }
@@ -327,6 +336,8 @@ class MainActivity : ComponentActivity() {
                         }
 
                         }
+
+                        LedgerUpdateDialog(updateState, updateManager)
 
                         AnimatedVisibility(
                             visible = showBottomBar,

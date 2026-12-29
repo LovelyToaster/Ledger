@@ -2,6 +2,8 @@
 
 一款面向 Android 14 及以上设备的离线优先记账应用，基于 Jetpack Compose 与 Miuix（HyperOS 设计语言）构建，支持自然语言快速记账、多维度统计与环比分析、月度总预算与分类预算管理、高德定位记录、`.xls` 账单批量导入，以及基于 WebDAV 的无中心增量同步与端到端加密备份。
 
+当前版本 2.2.0（`versionCode = 32`）。
+
 ## 核心功能
 
 - **快速记账与智能匹配**：总览页输入自然语言文本即可自动解析金额、备注与时间；内置 `BrandMatcher` 五级匹配引擎与备注历史联想，结合用户确认学习偏好自动归类。
@@ -38,6 +40,16 @@
 | `./gradlew lint` | `.\gradlew.bat lint` | 运行 Android Lint 静态分析 |
 
 > **工具链提示**：当前项目使用 Kotlin `2.5.0` 与 AGP `9.1.0`；执行 `assembleRelease` 时，AGP `9.1.0` 内置的 R8 在读取 Kotlin `2.5.0` metadata 时会输出兼容性警告，但不影响生成 APK。涉及序列化或反射类改动后建议实机验证 Release 包。
+
+高级记账的分类卡内可切换父分类和子分类，并显示已选分类的完整路径。历史备注随底部记账卡向上展开时，分类卡折叠为标题和已选路径一行，历史收起后恢复网格。最新匹配结果直接更新分类路径，名称、品牌和提示词未命中时，可按完整备注匹配最近一笔历史账单，手动选类优先。收起系统输入法可继续使用纯色圆形数字键盘。应用的文本输入框共用无边框组件，灰底随浅色和深色主题切换，焦点由光标反馈。
+
+### 应用更新与发布
+
+- 每次进入应用前台会异步检查 GitHub 正式版。「关于 → 检查更新」也可以手动检查。发现新版后可下载，应用校验安装包后交给 Android 系统安装。首个包含更新入口的版本需要先覆盖安装一次。
+- PR 和 master 更新触发单测与 Debug 构建。正式发布时，递增 `app/build.gradle.kts` 的 `versionCode`，同步 `versionName` 与版本文档，再推送对应的 `vX.Y.Z` 标签。工作流验证签名 APK，上传 `ledger.apk` 和 `update.json` 到 Release 草稿。完成旧版覆盖安装验收后，再公开草稿。
+- Actions 签名配置使用仓库 Secrets `LEDGER_KEYSTORE_BASE64`（原发布签名库的 Base64 编码）、`LEDGER_STORE_PASSWORD`、`LEDGER_KEY_PASSWORD`，以及可选仓库变量 `LEDGER_KEY_ALIAS`（默认 `release`）。沿用现有发布证书，保证已安装用户可以覆盖升级。
+- 本地签名从 `LEDGER_KEYSTORE_PATH`、`LEDGER_STORE_PASSWORD`、`LEDGER_KEY_ALIAS`、`LEDGER_KEY_PASSWORD` 环境变量读取，也可在个人 Gradle 属性文件中配置 `ledgerKeystorePath`、`ledgerStorePassword`、`ledgerKeyAlias`、`ledgerKeyPassword`。签名库路径默认 `app/release.keystore`。
+
 
 ### WebDAV 同步配置
 

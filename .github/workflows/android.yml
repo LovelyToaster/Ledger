@@ -1,0 +1,123 @@
+name: Android 构建与发布
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - uses: android-actions/setup-android@v4
+      - name: 安装项目 SDK
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.1.0"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: 单元测试与 Debug 构建
+        run: bash ./gradlew testDebugUnitTest assembleDebug --console=plain
+
+  release:
+    if: github.ref_type == 'tag' && github.repository == 'LovelyToaster/Ledger'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: android-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      - uses: android-actions/setup-android@v4
+      - name: 安装项目 SDK
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.1.0"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: 校验正式版标签
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '正式版标签应为 vX.Y.Z'; exit 1; }
+      - name: 单元测试
+        run: bash ./gradlew testDebugUnitTest --console=plain
+      - name: 构建签名 APK
+        env:
+          LEDGER_KEYSTORE_BASE64: ${{ secrets.LEDGER_KEYSTORE_BASE64 }}
+          LEDGER_STORE_PASSWORD: ${{ secrets.LEDGER_STORE_PASSWORD }}
+          LEDGER_KEY_PASSWORD: ${{ secrets.LEDGER_KEY_PASSWORD }}
+          LEDGER_KEY_ALIAS: ${{ vars.LEDGER_KEY_ALIAS || 'release' }}
+        run: |
+          set -euo pipefail
+          : "${LEDGER_KEYSTORE_BASE64:?未配置签名文件}" "${LEDGER_STORE_PASSWORD:?未配置签名库口令}" "${LEDGER_KEY_PASSWORD:?未配置私钥口令}"
+          umask 077
+          LEDGER_KEYSTORE_PATH="$(mktemp "$RUNNER_TEMP/ledger-release-XXXXXX.keystore")"
+          export LEDGER_KEYSTORE_PATH
+          trap 'rm -f -- "$LEDGER_KEYSTORE_PATH"' EXIT
+          printf '%s' "$LEDGER_KEYSTORE_BASE64" | base64 --decode > "$LEDGER_KEYSTORE_PATH"
+          unset LEDGER_KEYSTORE_BASE64
+          bash ./gradlew assembleRelease --console=plain
+      - name: 验证 APK 并生成更新元数据
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/36.1.0"
+          "$tools/apksigner" verify --print-certs "$apk"
+
+          package_line="$("$tools/aapt" dump badging "$apk" | sed -n '/^package: /p')"
+          pattern="^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'"
+          [[ "$package_line" =~ $pattern ]] || { echo '无法从 APK 读取版本'; exit 1; }
+          package_name="${BASH_REMATCH[1]}"
+          version_code="${BASH_REMATCH[2]}"
+          version_name="${BASH_REMATCH[3]}"
+          [[ "$package_name" == com.verdantgem.ledger && "$tag" == "v$version_name" ]] ||
+            { echo '包名或版本与 Git 标签不匹配'; exit 1; }
+
+          mkdir -p release
+          cp -- "$apk" release/ledger.apk
+          hash="$(sha256sum release/ledger.apk | cut -d' ' -f1)"
+          jq -n --arg packageName "$package_name" --argjson versionCode "$version_code" \
+            --arg versionName "$version_name" --arg sha256 "$hash" \
+            '{packageName: $packageName, versionCode: $versionCode, versionName: $versionName, sha256: $sha256}' \
+            > release/update.json
+      - name: 上传到 GitHub Release 草稿
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          latest="$(gh release list --exclude-drafts --exclude-pre-releases --json isLatest,tagName --jq '.[] | select(.isLatest) | .tagName')"
+          if [[ -n "$latest" ]]; then
+            assets="$(gh release view "$latest" --json assets --jq '.assets[].name')"
+            if grep -Fxq update.json <<< "$assets"; then
+              previous="$(mktemp)"
+              gh release download "$latest" --pattern update.json --output "$previous" --clobber
+              jq -e --slurpfile previous "$previous" '.versionCode > $previous[0].versionCode' release/update.json >/dev/null ||
+                { echo 'versionCode 必须高于已发布版本'; exit 1; }
+              rm -f -- "$previous"
+            fi
+          fi
+
+          if draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            [[ "$draft" == true ]] || { echo '该标签已发布'; exit 1; }
+            gh release upload "$tag" release/ledger.apk release/update.json --clobber
+          else
+            gh release create "$tag" release/ledger.apk release/update.json --verify-tag --draft --title "$tag" --notes ''
+          fi

@@ -7,6 +7,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.amap.api.location.AMapLocationClient
 import com.verdantgem.ledger.data.repository.LedgerRepository
+import com.verdantgem.ledger.data.remote.LedgerUpdateManager
 import com.verdantgem.ledger.data.remote.SyncManager
 import com.verdantgem.ledger.data.remote.SyncResult
 import com.verdantgem.ledger.data.remote.SyncUploadScheduler
@@ -24,6 +25,7 @@ class LedgerApplication : Application() {
     @Inject lateinit var repository: LedgerRepository
     @Inject lateinit var syncManager: SyncManager
     @Inject lateinit var uploadScheduler: SyncUploadScheduler
+    @Inject internal lateinit var updateManager: LedgerUpdateManager
 
     override fun onCreate() {
         super.onCreate()
@@ -49,6 +51,7 @@ class LedgerApplication : Application() {
             override fun onStart(owner: LifecycleOwner) {
                 foreground = true
                 syncRequests.trySend(Unit)
+                updateManager.check()
             }
             override fun onStop(owner: LifecycleOwner) {
                 foreground = false

@@ -6,6 +6,19 @@ plugins {
     alias(libs.plugins.kotlinx.serialization)
 }
 
+val releaseStore = providers.environmentVariable("LEDGER_KEYSTORE_PATH")
+    .orElse(providers.gradleProperty("ledgerKeystorePath"))
+    .orElse("release.keystore")
+val releaseStorePassword = providers.environmentVariable("LEDGER_STORE_PASSWORD")
+    .orElse(providers.gradleProperty("ledgerStorePassword"))
+val releaseKeyAlias = providers.environmentVariable("LEDGER_KEY_ALIAS")
+    .orElse(providers.gradleProperty("ledgerKeyAlias"))
+    .orElse("release")
+val releaseKeyPassword = providers.environmentVariable("LEDGER_KEY_PASSWORD")
+    .orElse(providers.gradleProperty("ledgerKeyPassword"))
+val releaseSigningReady = file(releaseStore.get()).isFile &&
+    !releaseStorePassword.orNull.isNullOrBlank() && !releaseKeyPassword.orNull.isNullOrBlank()
+
 android {
     namespace = "com.verdantgem.ledger"
     compileSdk = 37
@@ -15,8 +28,8 @@ android {
         applicationId = "com.verdantgem.ledger"
         minSdk = 34
         targetSdk = 36
-        versionCode = 31
-        versionName = "2.1.0"
+        versionCode = 32
+        versionName = "2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -26,16 +39,16 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("release.keystore")
-            storePassword = "@Zyn20030527"
-            keyAlias = "release"
-            keyPassword = "@Zyn20030527"
+            storeFile = file(releaseStore.get())
+            storePassword = releaseStorePassword.orNull
+            keyAlias = releaseKeyAlias.get()
+            keyPassword = releaseKeyPassword.orNull
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            if (releaseSigningReady) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -131,6 +144,14 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+tasks.matching { it.name == "packageRelease" || it.name == "signReleaseBundle" }.configureEach {
+    doFirst {
+        check(releaseSigningReady) {
+            "Release 构建需要发布签名文件和口令，请按 README 配置签名。"
+        }
+    }
 }
 
 configurations.configureEach {

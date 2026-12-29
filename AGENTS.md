@@ -7,7 +7,7 @@
 ## 1. 项目基线与工具链
 
 - **包名**：`com.verdantgem.ledger`
-- **当前版本**：`2.1.0`（`versionCode = 31`，定义于 `app/build.gradle.kts`）
+- **当前版本**：`2.2.0`（`versionCode = 32`，定义于 `app/build.gradle.kts`）
 - **Android SDK**：`minSdk = 34`（Android 14）、`targetSdk = 36`（Android 16）、`compileSdk = 37`、`buildToolsVersion = "36.1.0"`
 - **核心工具链**（`gradle/libs.versions.toml`、`gradle/wrapper/gradle-wrapper.properties`）：
   - Gradle `9.3.1` / AGP `9.1.0`
@@ -20,7 +20,7 @@
 ### 常用命令
 
 - `./gradlew assembleDebug`（Windows PowerShell：`.\gradlew.bat assembleDebug`）— Debug 构建
-- `./gradlew assembleRelease` — Release 构建（启用 R8 混淆压缩与 `app/release.keystore` 签名）
+- `./gradlew assembleRelease` — Release 构建（启用 R8 混淆压缩，签名凭据按 README 配置）
 - `./gradlew testDebugUnitTest` — 本地单元测试（`app/src/test/`）
 - `./gradlew lint` — Android Lint 静态分析
 
@@ -52,7 +52,7 @@
   - Miuix 内置图标统一使用 `MiuixIcons.Symbol.*`（按需单文件导入 `top.yukonga.miuix.kmp.icon.symbol.<Name>`），常规场景通过 `rememberSymbolPainter(MiuixIcons.Symbol.<Name>)` 绘制，需要 `ImageVector` 时（如 `GlassNavigationItem`）通过 `remember { MiuixIcons.Symbol.<Name>.toImageVector() }` 缓存；缺少对应业务语义的图标保留 Material Icons Extended。
 - **Glass / Blur / Preference API 边界**：
   - `isRuntimeShaderSupported()` 位于 `top.yukonga.miuix.kmp.material`（由 `miuix-material-android` 提供）；`LocalLedgerGlassBackdrop`、`LocalLedgerGlassTopBarBackdrop` 与 `LocalLedgerGlassControlsEnabled` 由根容器/弹层注入：单层 `rememberLayerBackdrop` 仅记录正文内容区域，`topBar` 与 `PopupHost` 均不得被录入其自身所采样的 `backdrop`，防止递归采样异常（其中 `AddRecordScreen` 将 `TopAppBar` 置于 `content` 内，故通过 `LocalLedgerGlassTopBarBackdrop` 仅在 `Scaffold.topBar` 插槽开启 `GlassTopAppBar`）。
-  - **官方玻璃管线与全量弹层统一**：底栏使用 `miuix-glass-android` 的 `GlassNavigationBar`（内嵌 `GlassIconButton` 作为 `+` 记账尾随动作）；顶栏在 `LedgerMiuixScaffold.topBar` 且支持 runtime shader 时由 `LedgerMiuixTopAppBar` 分发至 `GlassTopAppBar`（默认开启 `progressiveBlur = true` 并使用 `GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.background)` 与页面画布融合，支持可选 `isContentScrolled` 驱动；各主要及次级滚动页面通过 `contentPadding` 或首行 `Spacer` 承载 `padding.calculateTopPadding()`，避免外层 `.padding(padding)` 裁剪滚动进入顶栏后方的内容）；页面级与弹窗分段切换在支持 runtime shader 时通过 `LedgerMiuixTabRowWithContour` 接入 `GlassSegmentedTabRow`（使用独立 `rememberLayerBackdrop` 避免自采样），降级分支使用高对比 `TabRowWithContour`；全应用弹窗与快速记账悬浮卡由 `LedgerMiuixDialog`（`OverlayDialog` + `DialogMotion.Glass` + `glassDialogSurface` + `GlassDialogDefaults.ScrimColor`）渲染，操作按钮行由 `LedgerMiuixDialogActionRow` 在玻璃态下分发至原生 `GlassDialogButton`（`Normal`/`Primary`/`Destructive`）；底部抽屉浮层（图标选择、账单分类选择）由 `LedgerMiuixFloatingSheet` 在支持 runtime shader 时分发至 `GlassBottomSheet`（`SheetMotion.Glass` + 可选 `progressiveBlur`），降级分支回落 `OverlayBottomSheet`；弹窗与浮层内分组卡片统一使用 `LedgerMiuixGlassCard`（玻璃上下文委托给 `GlassCard`，降级回落 `MiuixCard`）；`CategoryEditScreen` 顶栏菜单使用放置于内容录制层外 `BoxScope` 的 `GlassIconDropdownMenu` + `glassPopupAnchor`；`NoteSuggestionPanel` 在弹层内使用 `LedgerMiuixGlassCard`、在页面层使用独立 backdrop 的 `Modifier.glassPanel`；文本输入框统一基于 `TextFieldState`，由 `LedgerMiuixTextField` 根据 `LocalLedgerGlassControlsEnabled` 分发到 `GlassTextField` 或 `MiuixTextField`。早前的自定义 `LedgerGlassOverlay.kt`、`LedgerGlassLens.kt` 与 `SegmentedToggle.kt` 已移除。
+  - **官方玻璃管线与全量弹层统一**：底栏使用 `miuix-glass-android` 的 `GlassNavigationBar`（内嵌 `GlassIconButton` 作为 `+` 记账尾随动作）；顶栏在 `LedgerMiuixScaffold.topBar` 且支持 runtime shader 时由 `LedgerMiuixTopAppBar` 分发至 `GlassTopAppBar`（默认开启 `progressiveBlur = true` 并使用 `GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.background)` 与页面画布融合，支持可选 `isContentScrolled` 驱动；各主要及次级滚动页面通过 `contentPadding` 或首行 `Spacer` 承载 `padding.calculateTopPadding()`，避免外层 `.padding(padding)` 裁剪滚动进入顶栏后方的内容）；页面级与弹窗分段切换在支持 runtime shader 时通过 `LedgerMiuixTabRowWithContour` 接入 `GlassSegmentedTabRow`（使用独立 `rememberLayerBackdrop` 避免自采样），降级分支使用高对比 `TabRowWithContour`；全应用弹窗与快速记账悬浮卡由 `LedgerMiuixDialog`（`OverlayDialog` + `DialogMotion.Glass` + `glassDialogSurface` + `GlassDialogDefaults.ScrimColor`）渲染，操作按钮行由 `LedgerMiuixDialogActionRow` 在玻璃态下分发至原生 `GlassDialogButton`（`Normal`/`Primary`/`Destructive`）；底部抽屉浮层（图标选择、账单分类选择）由 `LedgerMiuixFloatingSheet` 在支持 runtime shader 时分发至 `GlassBottomSheet`（`SheetMotion.Glass` + 可选 `progressiveBlur`），降级分支回落 `OverlayBottomSheet`；弹窗与浮层内分组卡片统一使用 `LedgerMiuixGlassCard`（玻璃上下文委托给 `GlassCard`，降级回落 `MiuixCard`）；`CategoryEditScreen` 顶栏菜单使用放置于内容录制层外 `BoxScope` 的 `GlassIconDropdownMenu` + `glassPopupAnchor`；两种记账方式的历史备注共用主题灰底、圆角和列表内容。历史列表参与各自记账卡的布局，输入时随底部卡片向上展开。分类列表在固定圆角卡片内滚动；文本输入框统一由 LedgerMiuixTextField 封装的 BasicTextField 渲染，使用主题灰底和无边框样式，焦点由光标反馈，错误通过文案及主题错误色提示。早前的自定义 `LedgerGlassOverlay.kt`、`LedgerGlassLens.kt` 与 `SegmentedToggle.kt` 已移除。
 
 ### 2.3 返回键与 Navigation Event 协调
 
@@ -66,7 +66,7 @@
 - **`AddRecordScreen` 的绝对值相减模型**：
   - 外层保留 `LedgerMiuixScaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0))` 仅用于向子组件（如 `DateTimePicker` 的 `OverlayDialog`）提供弹窗宿主（`MiuixPopupHost`），实际内容布局忽略 Scaffold padding，改由内部 `Box(Modifier.fillMaxSize().background(...).padding(bottom = imeBottomDp))` 手动接管。
   - `imeBottomDp = WindowInsets.ime.getBottom(density).toDp()`。
-  - 自定义数字键盘不使用 `AnimatedVisibility`，而是计算 `actualKeyboardDp = maxOf(0.dp, customKeyboardHeight - imeBottomDp)` 与 `keyboardAlpha = (actualKeyboardDp / customKeyboardHeight).coerceIn(0f, 1f)`，外层 `Box` 从底部裁剪并淡出，确保系统输入法弹出时总底部占位高度恒定、界面无弹跳。
+  - 自定义数字键盘以 `actualKeyboardDp = maxOf(0.dp, customKeyboardHeight - imeBottomDp)` 计算剩余占位。导航栏占位先缩小，随后裁剪并淡出固定高度的键盘，避免 IME 弹出时重排键位。高级记账和快速记账共用 16 dp 的卡片与输入法间距。
 
 ---
 
@@ -160,15 +160,21 @@
   3. `Category.prompts` 精确匹配
   4. 品牌映射包含匹配（需 `confirmCount >= 3`）
   5. `Category.prompts` 单向包含（仅 `note.contains(prompt)`）
-- **防误覆盖**：`AddRecordScreen` 监听 `note` 自动匹配类别并联动 `isIncome`；通过 `userTouchedCategory` 标记追踪手动选类或切换收支，一旦手动操作即停止自动覆盖。
-- **备注联想**：`NoteSuggestionPanel` 提供历史备注匹配候选。
+- **防误覆盖**：`AddRecordScreen` 监听 `note` 自动匹配类别并联动 `isIncome`；手动选择具体分类后锁定选择，手动切换收支后仅在该类型内自动匹配。展开分类本身不锁定自动匹配。
+- **备注联想**：`NoteSuggestionPanel` 提供历史备注匹配候选。高级记账在编辑输入时发起联想查询，按当前备注及手动限定的收支类型查询候选文本。优先应用名称、品牌和提示词规则，未命中时按忽略尾部标点的完整备注使用最近一笔有效账单的分类。匹配结果直接更新当前分类，保存使用当前选中的分类。
 - **双层时间模型**：`Record.date` 为账单时间（可编辑，支持 `DateTimePickerDialog` 与 `LedgerMiuixDatePickerDialog`），`Record.createdAt` 为系统记录时间（只读）；详情页通过 `RecordDao.updateBillDate()` 修改账单时间。
 
 ### 6.4 总览、预算、统计与导入
 
 - **总览时间轴**：`DashboardViewModel` 将分组标签格式化为 `"今天"` / `"昨天"` / 本年 `MM-dd` / 跨年 `yyyy-MM-dd`，并基于近 6 个月记录生成 `dailyAggregates` 每日收支汇总。
 - **预算多页卡片**：`DashboardScreen` 使用 `BudgetCardPager` + `CategoryBudgetCard` 展示总预算与分类预算进度，点击跳转 `BudgetEditScreen` 管理。
-- **记账与分类管理工作流**：`AddRecordScreen` 与快速记账弹窗共用 `ExpandableCategoryGrid` / `CategoryGridTile`；高级记账工作台直接展示已选分类胶囊、可点击具体账单时间胶囊与等宽金额，数字键盘保留底部 `.` / `0` 旁留空位及 `WindowInsets.ime` 绝对值相减零跳动模型。分类编辑体系（`CategoryEditScreen` / `CategoryEditDetailScreen` / `TagListScreen`）采用 `background` 画布 + `SmallTitle` + `Card` + `ArrowPreference` + 顶栏 `OverlayIconDropdownMenu`（收纳重置入口）。
+- **记账与分类管理工作流**：`AddRecordScreen` 和快速记账共用 `CategoryGridTile`。高级记账在固定圆角卡内切换父分类和子分类，选中路径显示在分类卡标题行，历史备注展开时折叠分类网格，收起后恢复原浏览位置。浏览子分类由手动操作触发。快速记账继续使用 `ExpandableCategoryGrid`。高级记账工作台左侧显示可编辑的账单日期时间，右侧显示等宽金额。纯色圆形键盘用 `RecordAmountInput` 进行精确十进制加减，实时显示结果，右列依次为加、减、退格、保存。分类卡和记账卡使用独立的静态画布作为玻璃背景，备注由系统输入法结束编辑，键盘保持 `WindowInsets.ime` 占位模型。分类编辑体系（`CategoryEditScreen` / `CategoryEditDetailScreen` / `TagListScreen`）采用 `background` 画布 + `SmallTitle` + `Card` + `ArrowPreference` + 顶栏 `OverlayIconDropdownMenu`（收纳重置入口）。
 - **统计与环比**：`StatisticsViewModel` 支持 `StatsMode.RECENT`（本周逐日）、`MONTH`（当月逐日）、`YEAR`（当年逐月），并通过纯函数 `shiftStatsDate` 归一周期首日后加减防止月末漂移；`StatisticsScreen` 通过 `LedgerMiuixTabRowWithContour` 切换周期与两处联动收支、通过 `StatisticsPeriodStepper`（`< 年月 >` 胶囊步进器）快速切换周期并支持点击中间日期唤起 `LedgerMiuixMonthPickerDialog` / `LedgerMiuixYearPickerDialog`（基于 `LedgerMiuixDialog` + 原生 `NumberPicker` 滚轮与快捷返回本月/今年）、通过 `DetailModeChip` 切换大类/二级明细（二级前缀为 `父类别-子类别`），并以 `Card` 分组承载汇总指标与可点击的 `CategoryRankingList`（通过 `prevPeriodDistribution` / `activeComparisonMap` 计算上周期环比）；`SimpleBarChart` 支持点击柱体气泡提示与分类下钻（`CategoryRecordsScreen`）。
 - **`.xls` 导入**：`XlsImporter` 使用 Apache POI `HSSFWorkbook` 解析表头并按「子分类精确 → 一级分类精确 → 同收支类型兜底 → 任意分类」匹配。整份文件的账单与变更日志共同提交，提交后安排待发送任务。`app/build.gradle.kts` 中的 `pickFirsts += "/META-INF/services/**"` 保障 R8 后 POI ServiceLoader 正常加载。
 - **默认类别**：`DefaultCategories.kt` 在数据库分类为空时初始化 10 个支出父分类（出行交通、购物消费、健康医疗、居家生活、其他、食品餐饮、送礼人情、文化教育、休闲娱乐、快递）与 1 个收入父分类（收入）及其预设子分类与 `prompts`。
+
+### 6.5 应用内更新与 GitHub 发布
+
+- `LedgerApplication` 在进程每次进入前台时触发一次检查，和「关于 → 检查更新」共用 `LedgerUpdateManager`。自动检查异步执行，在本次进程运行期间同一版本只自动提示一次。
+- `LedgerUpdateClient` 读取 GitHub 的公开正式版，用 `update.json` 的 `versionCode` 判断升级。安装包下载到应用私有缓存，核对大小、SHA-256、包名、版本号和当前 APK 的签名证书后，通过 `FileProvider` 交给 Android 安装界面。用户明确触发下载和安装。
+- `.github/workflows/android.yml` 构建与测试 PR 和 master。正式标签构建签名包、验证标签和 APK 版本一致、为 Release 草稿生成更新元数据。签名凭据配置和发布步骤见 [README.md](README.md#应用更新与发布)。
