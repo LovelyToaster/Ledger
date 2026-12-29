@@ -28,7 +28,10 @@ jobs:
         run: sdkmanager "platforms;android-37.0" "build-tools;36.1.0"
       - uses: gradle/actions/setup-gradle@v6
       - name: 单元测试与 Debug 构建
-        run: bash ./gradlew testDebugUnitTest assembleDebug --console=plain
+        run: >-
+          bash ./gradlew "-Dorg.gradle.java.home=$JAVA_HOME"
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64
+          testDebugUnitTest assembleDebug --console=plain
 
   release:
     if: github.ref_type == 'tag' && github.repository == 'LovelyToaster/Ledger'
@@ -56,7 +59,10 @@ jobs:
         run: |
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '正式版标签应为 vX.Y.Z'; exit 1; }
       - name: 单元测试
-        run: bash ./gradlew testDebugUnitTest --console=plain
+        run: >-
+          bash ./gradlew "-Dorg.gradle.java.home=$JAVA_HOME"
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64
+          testDebugUnitTest --console=plain
       - name: 构建签名 APK
         env:
           LEDGER_KEYSTORE_BASE64: ${{ secrets.LEDGER_KEYSTORE_BASE64 }}
@@ -72,7 +78,9 @@ jobs:
           trap 'rm -f -- "$LEDGER_KEYSTORE_PATH"' EXIT
           printf '%s' "$LEDGER_KEYSTORE_BASE64" | base64 --decode > "$LEDGER_KEYSTORE_PATH"
           unset LEDGER_KEYSTORE_BASE64
-          bash ./gradlew assembleRelease --console=plain
+          bash ./gradlew "-Dorg.gradle.java.home=$JAVA_HOME" \
+            -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 \
+            assembleRelease --console=plain
       - name: 验证 APK 并生成更新元数据
         run: |
           set -euo pipefail
