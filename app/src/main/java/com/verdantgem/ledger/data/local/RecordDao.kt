@@ -64,8 +64,17 @@ interface RecordDao {
     @Query("DELETE FROM records WHERE id IN (:ids)")
     suspend fun deleteRecordsByIds(ids: Set<Long>)
 
-    @Query("SELECT * FROM records WHERE note = :note AND deleted = 0 ORDER BY date DESC LIMIT 1")
-    suspend fun findLastRecordByNote(note: String): Record?
+    @Query("""
+        SELECT c.id
+        FROM records r
+        JOIN categories c ON c.id = r.categoryId AND c.deleted = 0
+        WHERE r.deleted = 0
+          AND RTRIM(LTRIM(r.note, CHAR(32, 9, 10, 13, 12288)), :trailing) = :note
+          AND (:isIncome IS NULL OR c.isIncome = :isIncome)
+        ORDER BY r.date DESC, r.id DESC
+        LIMIT 1
+    """)
+    suspend fun findLastCategoryForNote(note: String, trailing: String, isIncome: Boolean?): Long?
 
     @Query("""
         SELECT TRIM(note)
@@ -79,6 +88,23 @@ interface RecordDao {
         LIMIT :limit
     """)
     fun getNoteSuggestions(query: String, limit: Int = 6): Flow<List<String>>
+
+    @Query("""
+        SELECT TRIM(r.note) AS note
+        FROM records r
+        LEFT JOIN categories c ON c.id = r.categoryId AND c.deleted = 0
+        WHERE r.deleted = 0 AND TRIM(r.note) != '' AND TRIM(r.note) != :query
+          AND INSTR(LOWER(TRIM(r.note)), LOWER(:query)) > 0
+          AND (:isIncome IS NULL OR c.isIncome = :isIncome)
+        GROUP BY TRIM(r.note)
+        ORDER BY MAX(r.date) DESC, note
+        LIMIT :limit
+    """)
+    fun getHistoricalNoteSuggestions(
+        query: String,
+        isIncome: Boolean?,
+        limit: Int,
+    ): Flow<List<String>>
 
     @Query("SELECT COALESCE(SUM(amount), 0) FROM records WHERE deleted = 0 AND categoryName NOT IN (SELECT name FROM categories WHERE isIncome = 1)")
     fun getTotalExpenseFlow(): Flow<Double>

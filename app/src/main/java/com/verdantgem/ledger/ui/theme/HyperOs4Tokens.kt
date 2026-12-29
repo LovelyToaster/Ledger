@@ -25,6 +25,7 @@ object HyperOs4Tokens {
         val floatingBarHorizontal: Dp = 32.dp
         val floatingBarVertical: Dp = 2.dp
         val modalHorizontal: Dp = 16.dp
+        val recordKeyboardGap: Dp = 16.dp
     }
 
     object Elevation {

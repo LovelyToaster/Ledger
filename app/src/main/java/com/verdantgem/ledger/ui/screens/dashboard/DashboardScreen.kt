@@ -35,9 +35,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -69,11 +67,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -807,7 +802,7 @@ private fun QuickRecordOverlay(
     onDateClick: () -> Unit,
 ) {
     val d = MaterialTheme.dimens
-    val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
+    val colors = LedgerUiTheme.colorScheme
     var showCategoryPicker by remember { mutableStateOf(false) }
     val currentText = inputState.text.toString()
     val parseResult = remember(currentText) { SmartParser.parse(currentText) }
@@ -833,7 +828,7 @@ private fun QuickRecordOverlay(
         enableWindowDim = true,
         outsideMargin = DpSize(
             HyperOs4Tokens.Spacing.modalHorizontal,
-            HyperOs4Tokens.Spacing.modalHorizontal,
+            HyperOs4Tokens.Spacing.recordKeyboardGap,
         ),
         insideMargin = DpSize(0.dp, 0.dp),
         maxWidth = 640.dp,
@@ -892,12 +887,9 @@ private fun QuickRecordOverlay(
                     ) {
                         Surface(
                             onClick = { showCategoryPicker = true },
-                            shape = RoundedCornerShape(32.dp),
-                            color = if (glassControlsEnabled) {
-                                LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
-                            } else {
-                                LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            }
+                            cornerRadius = HyperOs4Tokens.Shape.dialog,
+                            color = colors.surfaceVariant,
+                            contentColor = colors.onSurface,
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -922,12 +914,9 @@ private fun QuickRecordOverlay(
                         }
                         Surface(
                             onClick = onDateClick,
-                            shape = RoundedCornerShape(32.dp),
-                            color = if (glassControlsEnabled) {
-                                LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
-                            } else {
-                                LedgerUiTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            }
+                            cornerRadius = HyperOs4Tokens.Shape.dialog,
+                            color = colors.surfaceVariant,
+                            contentColor = colors.onSurface,
                         ) {
                             Box(
                                 modifier = Modifier.size(40.dp),
@@ -935,9 +924,9 @@ private fun QuickRecordOverlay(
                             ) {
                                 Icon(
                                     Icons.Default.CalendarToday,
-                                    contentDescription = null,
+                                    contentDescription = "选择账单日期时间",
                                     modifier = Modifier.size(20.dp),
-                                    tint = LedgerUiTheme.colorScheme.onSurfaceVariant
+                                    tint = colors.onSurfaceVariant,
                                 )
                             }
                         }
@@ -1501,28 +1490,17 @@ fun QuickInputBar(
     focusRequester: FocusRequester,
     isSending: Boolean = false,
 ) {
-    var isInputFocused by remember { mutableStateOf(false) }
-    val inputShape = RoundedCornerShape(28.dp)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = inputShape,
-        color = LedgerUiTheme.colorScheme.surfaceVariant,
-        contentColor = MiuixTheme.colorScheme.onSurface,
-        border = BorderStroke(
-            width = 2.dp,
-            color = if (isInputFocused) {
-                MiuixTheme.colorScheme.primary
-            } else {
-                Color.Transparent
-            },
-        ),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    val colors = LedgerUiTheme.colorScheme
+    TextField(
+        state = inputState,
+        enabled = !isSending,
+        focusRequester = focusRequester,
+        textStyle = MiuixTheme.textStyles.body1,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+        onKeyboardAction = { onSend() },
+        placeholder = { Text("记一笔，如：早餐 15", style = MiuixTheme.textStyles.body1) },
+        leadingIcon = {
             IconButton(
                 onClick = onExpand,
                 enabled = !isSending,
@@ -1534,40 +1512,11 @@ fun QuickInputBar(
                 Icon(
                     imageVector = Icons.Default.OpenInFull,
                     contentDescription = "展开",
-                    tint = LedgerUiTheme.colorScheme.primary
+                    tint = colors.onSurfaceVariant,
                 )
             }
-            BasicTextField(
-                state = inputState,
-                enabled = !isSending,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .onFocusChanged { isInputFocused = it.isFocused }
-                    .focusRequester(focusRequester),
-                textStyle = MiuixTheme.textStyles.body1.copy(
-                    color = MiuixTheme.colorScheme.onSurface,
-                ),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                onKeyboardAction = { onSend() },
-                cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                decorator = { innerTextField ->
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (inputState.text.isEmpty()) {
-                            Text(
-                                "记一笔，如：早餐 15",
-                                style = MiuixTheme.textStyles.body1,
-                                color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                            )
-                        }
-                        innerTextField()
-                    }
-                },
-            )
+        },
+        trailingIcon = {
             IconButton(
                 onClick = onSend,
                 enabled = inputState.text.isNotBlank() && !isSending
@@ -1576,12 +1525,12 @@ fun QuickInputBar(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Send),
                     contentDescription = "发送",
                     tint = if (inputState.text.isNotBlank()) {
-                        LedgerUiTheme.colorScheme.primary
+                        colors.primary
                     } else {
-                        LedgerUiTheme.colorScheme.outline
+                        colors.outline
                     }
                 )
             }
-        }
-    }
+        },
+    )
 }

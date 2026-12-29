@@ -19,10 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +49,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 可展开的类别网格选择器——供 [AddRecordScreen] 与快速记账选类弹窗共用。
+ * 供快速记账和账单分类选择弹窗使用的可展开类别网格。
  *
  * 所有父类别统一显示为等大网格项（默认 4 列）：
  * - 有子类别的父类别：点击展开/收起子类别区域
@@ -68,6 +72,7 @@ fun ExpandableCategoryGrid(
     onParentDirectSelect: ((Category) -> Unit)? = null,
     onParentExpandToggle: ((Category, Boolean) -> Unit)? = null,
     emptyContent: (@Composable () -> Unit)? = null,
+    revealSelectedCategory: Boolean = false,
 ) {
     val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     val currentCategories = remember(categories, isIncome) {
@@ -145,7 +150,8 @@ fun ExpandableCategoryGrid(
                                 label = parent.name,
                                 isSelected = activeExpandedParent == parent.name ||
                                     hasSelectedSub ||
-                                    (subs.isEmpty() && selectedCategoryName == parent.name),
+                                    selectedCategoryName == parent.name,
+                                modifier = Modifier.revealSelection(revealSelectedCategory && selectedCategoryName == parent.name),
                                 onClick = {
                                     if (subs.isNotEmpty()) {
                                         val isExpanding = activeExpandedParent != parent.name
@@ -211,6 +217,10 @@ fun ExpandableCategoryGrid(
                                             CategoryGridTile(
                                                 label = sub.name,
                                                 isSelected = selectedCategoryName == sub.name,
+                                                modifier = Modifier.revealSelection(
+                                                    revealSelectedCategory && selectedCategoryName == sub.name &&
+                                                        !transition.isRunning,
+                                                ),
                                                 onClick = { onCategoryClick(sub.name) },
                                                 icon = sub.icon,
                                             )
@@ -229,6 +239,17 @@ fun ExpandableCategoryGrid(
     }
 }
 
+@Composable
+private fun Modifier.revealSelection(reveal: Boolean): Modifier {
+    if (!reveal) return this
+    val requester = remember { BringIntoViewRequester() }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(placed) {
+        if (placed) requester.bringIntoView()
+    }
+    return bringIntoViewRequester(requester).onPlaced { placed = true }
+}
+
 /** 统一分类宫格单项瓦片：清晰选中态边框与主色图标容器，遵循校准后的 footnote2 排版。 */
 @Composable
 fun CategoryGridTile(
@@ -237,6 +258,7 @@ fun CategoryGridTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: String = "default_icon",
+    iconSize: Dp = 42.dp,
 ) {
     val glassControlsEnabled = LocalLedgerGlassControlsEnabled.current
     val itemBackground by animateColorAsState(
@@ -288,7 +310,7 @@ fun CategoryGridTile(
             CategoryIcon(
                 icon = icon,
                 name = label,
-                size = 42.dp,
+                size = iconSize,
                 tint = iconTint,
                 containerColor = iconContainer,
             )

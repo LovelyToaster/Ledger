@@ -32,6 +32,9 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val HistoricalNoteWhitespace = " \t\n\r\u3000"
+private const val HistoricalNoteTrailing = HistoricalNoteWhitespace + ".。!！?？,，;；"
+
 @Singleton
 class LedgerRepository @Inject constructor(
     private val database: LedgerDatabase,
@@ -59,6 +62,15 @@ class LedgerRepository @Inject constructor(
 
     fun getNoteSuggestions(query: String, limit: Int = 6): Flow<List<String>> =
         recordDao.getNoteSuggestions(query.trim(), limit)
+
+    fun getHistoricalNoteSuggestions(query: String, isIncome: Boolean?): Flow<List<String>> =
+        recordDao.getHistoricalNoteSuggestions(query, isIncome, limit = 6)
+
+    suspend fun findHistoricalNoteCategory(note: String, isIncome: Boolean?): Long? {
+        val normalized = note.trimStart { it in HistoricalNoteWhitespace }.trimEnd { it in HistoricalNoteTrailing }
+        if (normalized.isEmpty()) return null
+        return recordDao.findLastCategoryForNote(normalized, HistoricalNoteTrailing, isIncome)
+    }
 
     val totalExpenseFlow: Flow<Double> = recordDao.getTotalExpenseFlow()
     val totalIncomeFlow: Flow<Double> = recordDao.getTotalIncomeFlow()

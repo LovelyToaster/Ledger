@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,8 +50,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
@@ -79,11 +85,9 @@ import top.yukonga.miuix.kmp.basic.Surface as MiuixSurface
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.TabRowDefaults as MiuixTabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour as MiuixTabRowWithContour
-import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixScrollBehaviorState
-import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -96,7 +100,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassDialogSurface
@@ -106,6 +109,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.LocalContentColor as LocalMiuixContentColor
 
 /** The page backdrop shared by the navigation bar and Miuix overlay surfaces. */
 internal val LocalLedgerGlassBackdrop = compositionLocalOf<LayerBackdrop?> { null }
@@ -164,20 +168,14 @@ fun LedgerMiuixScaffold(
         containerColor = containerColor,
         contentWindowInsets = contentWindowInsets,
         content = { paddingValues ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (contentBackdrop != null) {
-                            Modifier.layerBackdrop(contentBackdrop)
-                        } else {
-                            Modifier
-                        },
-                    ),
+            CompositionLocalProvider(
+                LocalLedgerGlassBackdrop provides contentBackdrop,
+                LocalContentColor provides MiuixTheme.colorScheme.onBackground,
             ) {
-                CompositionLocalProvider(
-                    LocalLedgerGlassBackdrop provides contentBackdrop,
-                    LocalContentColor provides MiuixTheme.colorScheme.onBackground,
+                Box(
+                    modifier = Modifier.fillMaxSize().then(
+                        if (contentBackdrop != null) Modifier.layerBackdrop(contentBackdrop) else Modifier,
+                    ),
                 ) {
                     content(paddingValues)
                 }
@@ -883,10 +881,8 @@ object LedgerPasswordOutputTransformation : OutputTransformation {
     }
 }
 
-/**
- * State-based Miuix text field wrapper that automatically switches to
- * [GlassTextField] inside glass dialogs/sheets.
- */
+
+/** Shared borderless text field for forms and both record entry screens. */
 @Composable
 fun LedgerMiuixTextField(
     state: TextFieldState,
@@ -910,119 +906,70 @@ fun LedgerMiuixTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
     textStyle: TextStyle = MiuixTheme.textStyles.main,
-    shape: Shape? = null,
+    focusRequester: FocusRequester? = null,
+    onFieldFocusChanged: ((Boolean) -> Unit)? = null,
 ) {
-    val fieldBackgroundColor = LedgerUiTheme.colorScheme.surfaceVariant
-    val fieldModifier = if (shape == null) {
-        Modifier.fillMaxWidth()
-    } else {
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
+    val colors = LedgerUiTheme.colorScheme
+    val captionColor = if (isError) colors.error else colors.onSurfaceVariant
+    val inputColor = when {
+        !enabled -> colors.onSurfaceVariant
+        textStyle.color == Color.Unspecified -> colors.onSurface
+        else -> textStyle.color
     }
-    val useGlass = LocalLedgerGlassControlsEnabled.current
-    LedgerMiuixTextFieldLayout(
-        modifier = modifier,
-        label = label,
-        supportingText = supportingText,
-        valueIsEmpty = state.text.isEmpty(),
-        placeholder = placeholder,
-        content = {
-            if (useGlass) {
-                GlassTextField(
-                    state = state,
-                    modifier = fieldModifier,
-                    enabled = enabled,
-                    readOnly = readOnly,
-                    inputTransformation = inputTransformation,
-                    textStyle = textStyle,
-                    keyboardOptions = keyboardOptions,
-                    onKeyboardAction = onKeyboardAction,
-                    lineLimits = lineLimits,
-                    leadingIcon = leadingIcon,
-                    trailingIcon = trailingIcon,
-                    outputTransformation = outputTransformation,
-                )
-            } else {
-                MiuixTextField(
-                    state = state,
-                    modifier = fieldModifier,
-                    colors = MiuixTextFieldDefaults.textFieldColors(
-                        backgroundColor = fieldBackgroundColor,
-                        borderColor = if (isError) {
-                            MiuixTheme.colorScheme.error
-                        } else {
-                            MiuixTheme.colorScheme.primary
-                        },
-                        labelColor = if (isError) {
-                            MiuixTheme.colorScheme.error
-                        } else {
-                            MiuixTheme.colorScheme.onSecondaryContainer
-                        },
-                    ),
-                    enabled = enabled,
-                    readOnly = readOnly,
-                    inputTransformation = inputTransformation,
-                    textStyle = textStyle,
-                    keyboardOptions = keyboardOptions,
-                    onKeyboardAction = onKeyboardAction,
-                    lineLimits = lineLimits,
-                    leadingIcon = leadingIcon,
-                    trailingIcon = trailingIcon,
-                    outputTransformation = outputTransformation,
-                )
+    val fieldModifier = Modifier.fillMaxWidth()
+        .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+        .then(if (onFieldFocusChanged != null) {
+            Modifier.onFocusChanged { onFieldFocusChanged(it.hasFocus) }
+        } else Modifier)
+    Column(modifier = modifier) {
+        CompositionLocalProvider(
+            LocalContentColor provides captionColor,
+            LocalMiuixContentColor provides captionColor,
+        ) {
+            if (label != null) {
+                Box(Modifier.padding(start = 4.dp, bottom = 4.dp)) { label() }
             }
-        },
-    )
-}
-
-@Composable
-private fun LedgerMiuixTextFieldLayout(
-    modifier: Modifier,
-    label: (@Composable () -> Unit)?,
-    supportingText: (@Composable () -> Unit)?,
-    valueIsEmpty: Boolean,
-    placeholder: (@Composable () -> Unit)?,
-    content: @Composable () -> Unit,
-) {
-    androidx.compose.foundation.layout.Column(modifier = modifier) {
-        if (label != null) {
-            CompositionLocalProvider(
-                LocalContentColor provides MiuixTheme.colorScheme.onSurfaceSecondary,
-            ) {
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                ) {
-                    label()
-                }
-            }
-        }
-        androidx.compose.foundation.layout.Box {
-            content()
-            if (valueIsEmpty && placeholder != null) {
-                androidx.compose.foundation.layout.Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides MiuixTheme.colorScheme.onSurfaceSecondary,
+            BasicTextField(
+                state = state,
+                modifier = fieldModifier,
+                enabled = enabled,
+                readOnly = readOnly,
+                inputTransformation = inputTransformation,
+                outputTransformation = outputTransformation,
+                textStyle = textStyle.copy(color = inputColor),
+                keyboardOptions = keyboardOptions,
+                onKeyboardAction = onKeyboardAction,
+                lineLimits = lineLimits,
+                cursorBrush = SolidColor(if (isError) colors.error else colors.outline),
+                decorator = { innerField ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(HyperOs4Tokens.Shape.dialog))
+                            .background(colors.surfaceVariant)
+                            .padding(
+                                start = if (leadingIcon == null) 16.dp else 8.dp,
+                                end = if (trailingIcon == null) 16.dp else 8.dp,
+                                top = 8.dp,
+                                bottom = 8.dp,
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        placeholder()
+                        leadingIcon?.invoke()
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (state.text.isEmpty() && placeholder != null) {
+                                Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
+                                    placeholder()
+                                }
+                            }
+                            innerField()
+                        }
+                        trailingIcon?.invoke()
                     }
-                }
-            }
-        }
-        if (supportingText != null) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-            ) {
-                CompositionLocalProvider(
-                    LocalContentColor provides MiuixTheme.colorScheme.onSurfaceSecondary,
-                ) {
-                    supportingText()
-                }
+                },
+            )
+            if (supportingText != null) {
+                Box(Modifier.padding(start = 4.dp, top = 4.dp)) { supportingText() }
             }
         }
     }
