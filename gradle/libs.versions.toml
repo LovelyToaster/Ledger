@@ -24,7 +24,7 @@ paging = "3.3.5"
 amapLocation = "6.5.1"
 serializationJson = "1.7.3"
 poi = "5.2.5"
-work = "2.9.1"
+work = "2.11.2"
 hiltWork = "1.2.0"
 lifecycleProcess = "2.7.0"
 miuix = "0.9.5-rc05"
@@ -69,6 +69,7 @@ paging-compose = { group = "androidx.paging", name = "paging-compose", version.r
 amap-location = { group = "com.amap.api", name = "location", version.ref = "amapLocation" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
 lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycleProcess" }
+work-runtime = { group = "androidx.work", name = "work-runtime", version.ref = "work" }
 apache-poi = { group = "org.apache.poi", name = "poi", version.ref = "poi" }
 miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui-android", version.ref = "miuix" }
 miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol-android", version.ref = "miuix" }

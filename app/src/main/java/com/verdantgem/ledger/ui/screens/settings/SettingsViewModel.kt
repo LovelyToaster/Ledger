@@ -69,6 +69,8 @@ class SettingsViewModel @Inject constructor(
         private set
     var lastSyncTime by mutableStateOf<String?>(null)
         private set
+    var backgroundSyncError by mutableStateOf<String?>(null)
+        private set
 
     init {
         loadConfig()
@@ -85,6 +87,7 @@ class SettingsViewModel @Inject constructor(
         webDavPass = prefs.getString("webdav_pass", "") ?: ""
         connectionTestSuccess = prefs.getBoolean("webdav_test_success", false)
         autoSyncEnabled = prefs.getBoolean("webdav_auto_sync", false)
+        backgroundSyncError = prefs.getString("last_background_sync_error", null)?.takeIf { autoSyncEnabled }
         autoBackupEnabled = prefs.getBoolean("webdav_auto_backup", false)
         syncUsername = prefs.getString("sync_username", "") ?: ""
         syncUsernameSet = syncUsername.isNotEmpty()
@@ -145,6 +148,7 @@ class SettingsViewModel @Inject constructor(
     fun setAutoSync(enabled: Boolean) {
         autoSyncEnabled = enabled
         prefs.edit().putBoolean("webdav_auto_sync", enabled).apply()
+        if (!enabled) backgroundSyncError = null
     }
 
     fun updateSyncIdentity(username: String, password: String) {
@@ -184,12 +188,12 @@ class SettingsViewModel @Inject constructor(
         syncStatusMessage = "同步中..."
 
         viewModelScope.launch {
-            val cryptoPw = if (encryptionPasswordSet) encryptionPassword else null
-            val result = syncManager.fullSync(webDavUrl, webDavUser, webDavPass, cryptoPw)
+            val result = syncManager.syncIfConfigured(ignoreAutoSync = true)
             when (result) {
                 is SyncResult.Success -> {
                     syncStatus = SyncStatus.SUCCESS
                     syncStatusMessage = "同步成功"
+                    backgroundSyncError = null
                     val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
                     lastSyncTime = sdf.format(java.util.Date())
                 }
@@ -197,25 +201,24 @@ class SettingsViewModel @Inject constructor(
                     syncStatus = SyncStatus.ERROR
                     syncStatusMessage = "同步失败: ${result.message}"
                 }
+                null -> syncStatus = SyncStatus.IDLE
             }
         }
     }
 
     fun resetSync() {
         if (syncStatus == SyncStatus.SYNCING) return
-        if (webDavUrl.isBlank() || webDavUser.isBlank() || webDavPass.isBlank()) return
-        if (syncUsername.isBlank()) return
 
         syncStatus = SyncStatus.SYNCING
         syncStatusMessage = "重置同步中..."
 
         viewModelScope.launch {
-            val cryptoPw = if (encryptionPasswordSet) encryptionPassword else null
-            val result = syncManager.resetSync(webDavUrl, webDavUser, webDavPass, cryptoPw, syncUsername)
+            val result = syncManager.resetSync()
             when (result) {
                 is SyncResult.Success -> {
                     syncStatus = SyncStatus.SUCCESS
                     syncStatusMessage = "同步重置成功"
+                    backgroundSyncError = null
                     val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
                     lastSyncTime = sdf.format(java.util.Date())
                 }

@@ -2,7 +2,7 @@ package com.verdantgem.ledger.data.remote
 
 import android.content.Context
 import android.net.Uri
-import com.verdantgem.ledger.data.DataChangeNotifier
+import android.util.Log
 import com.verdantgem.ledger.data.local.SyncChangeLog
 import com.verdantgem.ledger.data.local.SyncChangeLogDao
 import com.verdantgem.ledger.data.model.Budget
@@ -10,36 +10,33 @@ import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.data.model.Record
 import com.verdantgem.ledger.data.repository.LedgerRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Base64
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.CoroutineContext
+import javax.net.ssl.SSLHandshakeException
 
 sealed class SyncResult {
     data object Success : SyncResult()
-    data class Error(val message: String) : SyncResult()
+    data class Error(val message: String, val retryable: Boolean = false) : SyncResult()
 }
 
 @Singleton
@@ -48,85 +45,57 @@ class SyncManager @Inject constructor(
     private val webDavClient: WebDavClient,
     private val cryptoManager: CryptoManager,
     private val repository: LedgerRepository,
-    private val changeNotifier: DataChangeNotifier,
     private val syncChangeLogDao: SyncChangeLogDao
 ) {
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val prefs = context.getSharedPreferences("ledger_settings", Context.MODE_PRIVATE)
-    private val syncFile = "ledger_sync.json"
-    private var debounceJob: Job? = null
-    private var dirty: Boolean
-        get() = _dirty.get()
-        set(value) {
-            _dirty.set(value)
-            prefs.edit().putBoolean(KEY_SYNC_DIRTY, value).apply()
-        }
-    private val _dirty = AtomicBoolean(prefs.getBoolean(KEY_SYNC_DIRTY, false))
-
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+    private val backupMutex = Mutex()
 
-    private var backgroundedAt = 0L
+    suspend fun backupIfConfigured() {
+        val config = readConfig() ?: return
+        if (config.autoBackup) backupMutex.withLock { backupDatabase(config) }
+    }
 
-    fun markDirty() { dirty = true }
+    suspend fun syncIfConfigured(ignoreAutoSync: Boolean = false): SyncResult? = runSync {
+        val config = readConfig()
+        if (config == null || (!ignoreAutoSync && !config.autoSync)) {
+            return@runSync if (ignoreAutoSync) SyncResult.Error("请先配置 WebDAV 和同步身份") else null
+        }
+        sync(config)
+    }
 
-    fun startObserving(scope: CoroutineScope) {
-        scope.launch {
-            changeNotifier.changes.collect {
-                dirty = true
-                debounceJob?.cancel()
-                debounceJob = scope.launch {
-                    delay(5_000L)
-                    val cfg = readConfig() ?: return@launch
-                    fullSync(cfg.url, cfg.user, cfg.pass, cfg.cryptoPw)
-                }
+    internal suspend fun uploadPendingChanges(): SyncResult? = runSync {
+        val config = readConfig()?.takeIf { it.autoSync } ?: return@runSync null
+        val result = try {
+            if (syncChangeLogDao.getUnsyncedCount() == 0) return@runSync null
+            ensureSyncDirectory(config.baseDir, config.user, config.pass)
+            pushChanges(config.baseDir, config.user, config.pass, config.cryptoPw)
+        } catch (e: Exception) {
+            syncFailure("后台同步准备", e)
+        }
+        result.also {
+            prefs.edit().putString("last_background_sync_error", (result as? SyncResult.Error)?.message).apply()
+            if (result == SyncResult.Success) markSyncTime()
+        }
+    }
+
+    private suspend fun <T> runSync(block: suspend () -> T): T = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            _isSyncing.value = true
+            try {
+                block()
+            } finally {
+                _isSyncing.value = false
             }
         }
     }
 
-    suspend fun onAppBackgrounded() {
-        backgroundedAt = System.currentTimeMillis()
-        val cfg = readConfig()
-        if (cfg != null) {
-            if (dirty) {
-                if (cfg.autoSync) {
-                    debounceJob?.cancel()
-                    fullSync(cfg.url, cfg.user, cfg.pass, cfg.cryptoPw)
-                }
-            }
-            if (cfg.autoBackup) {
-                backupDatabase(cfg.url, cfg.user, cfg.pass)
-            }
-        }
-    }
-
-    suspend fun onAppForegrounded() {
-        if (backgroundedAt == 0L) return
-        val elapsed = System.currentTimeMillis() - backgroundedAt
-        backgroundedAt = 0L
-        if (elapsed < 30_000L) return
-        val cfg = readConfig() ?: return
-        if (!cfg.autoSync) return
-        fullSync(cfg.url, cfg.user, cfg.pass, cfg.cryptoPw)
-    }
-
-    suspend fun syncIfConfigured(ignoreAutoSync: Boolean = false): SyncResult? {
-        val cfg = readConfig() ?: return null
-        if (!ignoreAutoSync && !cfg.autoSync) return null
-        return fullSync(cfg.url, cfg.user, cfg.pass, cfg.cryptoPw)
-    }
-
-    suspend fun backupDatabase(
-        url: String,
-        user: String,
-        pass: String
-    ): SyncResult = withContext(Dispatchers.IO) {
+    private suspend fun backupDatabase(config: SyncConfig): SyncResult = withContext(Dispatchers.IO) {
         val tempFile = File(context.cacheDir, "backup_upload_temp")
         try {
-            val username = prefs.getString("sync_username", "") ?: ""
-            if (username.isBlank()) return@withContext SyncResult.Error("Sync username not configured")
-
             val dbFile = context.getDatabasePath("ledger_db")
             if (!dbFile.exists()) return@withContext SyncResult.Error("Database not found")
 
@@ -138,16 +107,17 @@ class SyncManager @Inject constructor(
 
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val backupFilename = "ledger_backup_$timestamp.db.gz"
-            val remoteDir = ensureSubPath(url, username)
-            val remoteUrl = remoteDir + backupFilename
+            val baseUrl = config.baseDir
+            val remoteUrl = baseUrl + backupFilename
+            val user = config.user
+            val pass = config.pass
 
-            webDavClient.mkdir(remoteDir, user, pass)
+            ensureSyncDirectory(baseUrl, user, pass)
             val result = webDavClient.backup(remoteUrl, user, pass, tempFile)
             if (result.isFailure) {
                 return@withContext SyncResult.Error(result.exceptionOrNull()?.message ?: "Backup upload failed")
             }
 
-            val baseUrl = ensureSubPath(url, username)
             val listResult = webDavClient.listFiles(baseUrl, user, pass)
             if (listResult.isSuccess) {
                 val backups = listResult.getOrThrow()
@@ -162,7 +132,7 @@ class SyncManager @Inject constructor(
             }
             SyncResult.Success
         } catch (e: Exception) {
-            SyncResult.Error(e.message ?: "Backup failed")
+            syncFailure("数据库备份", e)
         } finally {
             if (tempFile.exists()) tempFile.delete()
         }
@@ -175,8 +145,7 @@ class SyncManager @Inject constructor(
         val syncUsername = prefs.getString("sync_username", "") ?: ""
         if (url.isBlank() || user.isBlank() || pass.isBlank() || syncUsername.isBlank()) return null
         return SyncConfig(
-            url = url, user = user, pass = pass,
-            syncUsername = syncUsername,
+            baseDir = ensureSubPath(url, syncUsername), user = user, pass = pass,
             autoSync = prefs.getBoolean("webdav_auto_sync", false),
             autoBackup = prefs.getBoolean("webdav_auto_backup", false),
             cryptoPw = prefs.getString("webdav_crypto_password", null)
@@ -184,234 +153,133 @@ class SyncManager @Inject constructor(
     }
 
     private data class SyncConfig(
-        val url: String, val user: String, val pass: String,
-        val syncUsername: String,
-        val autoSync: Boolean, val autoBackup: Boolean, val cryptoPw: String?
+        val baseDir: String, val user: String, val pass: String, val cryptoPw: String?,
+        val autoSync: Boolean, val autoBackup: Boolean
     )
-
-    private suspend fun ensureDir(url: String, user: String, pass: String, username: String) {
-        val dirUrl = ensureSubPath(url, username)
-        webDavClient.mkdir(dirUrl, user, pass)
-    }
 
     private fun ensureSubPath(url: String, username: String): String {
         val base = if (url.endsWith("/")) url else "$url/"
         return "$base${Uri.encode("简记账")}/${Uri.encode(username)}/"
     }
 
-    fun getDeviceId(): String {
-        var id = prefs.getString("device_id", null)
-        if (id == null) {
-            id = UUID.randomUUID().toString()
-            prefs.edit().putString("device_id", id).apply()
-        }
-        return id
-    }
-
-    suspend fun fullSync(
-        url: String,
-        user: String,
-        pass: String,
-        cryptoPassword: String?,
-        dispatcher: CoroutineContext = Dispatchers.IO
-    ): SyncResult {
-        _isSyncing.value = true
+    private suspend fun sync(config: SyncConfig): SyncResult {
+        val (baseDir, user, pass, cryptoPassword) = config
         return try {
-            mutex.withLock {
-                val syncUsername = prefs.getString("sync_username", "") ?: ""
-                if (syncUsername.isBlank()) {
-                    return@withLock SyncResult.Error("Sync username not configured")
-                }
-                withContext(dispatcher) {
-                    try {
-                        ensureDir(url, user, pass, syncUsername)
-
-                        // 1. 断裂升级：清理旧 v2 残留（manifest.json → 已废弃）
-                        migrateFromV2(url, user, pass, cryptoPassword, syncUsername, dispatcher)
-
-                        // 2. 分类预算格式升级：重置游标，确保已读过的旧批次也会重新解析
-                        migrateCategoryBudgetSyncOnce()
-
-                        // 3. 新设备加入：变更日志为空时，从本地数据种子初始变更
-                        seedChangeLogFromLocalData()
-
-                        // 4. 拉取远程变更
-                        pullChanges(url, user, pass, cryptoPassword, syncUsername, dispatcher)
-
-                        // 5. 将旧批次产生的孤立分类预算绑定到本地分类，再推送修复后的数据
-                        repository.repairCategoryBudgetTargets()
-
-                        // 6. 推送本地变更
-                        val pushResult = pushChanges(url, user, pass, cryptoPassword, syncUsername, dispatcher)
-
-                        // 7. 压缩检查
-                        compactCheck(url, user, pass, cryptoPassword, syncUsername, dispatcher)
-
-                        if (pushResult is SyncResult.Error) pushResult else SyncResult.Success
-                    } catch (e: Exception) {
-                        SyncResult.Error(e.message ?: "Unknown sync error")
-                    }
-                }
+            ensureSyncDirectory(baseDir, user, pass)
+            migrateCategoryBudgetSyncOnce()
+            val remoteIdentity = "$baseDir\n$user"
+            val previousIdentity = prefs.getString("last_pull_target", null)
+            if (previousIdentity != null && previousIdentity != remoteIdentity) clearPullCursors().apply()
+            prefs.edit().putString("last_pull_target", remoteIdentity).apply()
+            enqueueLocalState()
+            val pullResult = pullChanges(baseDir, user, pass, cryptoPassword)
+            val repairError = try {
+                repository.repairCategoryBudgetTargets()
+                null
+            } catch (e: Exception) {
+                syncFailure("修复分类预算同步项", e)
             }
-        } finally {
-            _isSyncing.value = false
+            val pushResult = pushChanges(baseDir, user, pass, cryptoPassword)
+            val errors = listOfNotNull(pullResult as? SyncResult.Error, repairError, pushResult as? SyncResult.Error)
+            if (errors.isEmpty()) {
+                prefs.edit().remove("last_background_sync_error").apply()
+                markSyncTime()
+                SyncResult.Success
+            } else {
+                SyncResult.Error(errors.joinToString("。") { it.message }, errors.all { it.retryable })
+            }
+        } catch (e: Exception) {
+            syncFailure("同步准备", e)
         }
     }
 
-    /**
-     * 断裂升级：删除旧 v2 的 manifest.json 和旧格式 snapshot.json.gz，
-     * 并将旧 snapshot 重命名为新命名格式。清除本地旧的 manifest 相关偏好。
-     * 仅执行一次。
-     */
-    private suspend fun migrateFromV2(
-        url: String, user: String, pass: String,
-        cryptoPassword: String?, username: String, dispatcher: CoroutineContext
-    ) {
-        if (prefs.getBoolean("migrated_to_v3", false)) return
-        val baseDir = ensureSubPath(url, username)
-        // 删除旧 manifest.json（v2 残留）
-        try { webDavClient.deleteFile(baseDir + "manifest.json", user, pass) } catch (_: Exception) {}
-        // 重命名旧 snapshot.json.gz → snapshot_1.json.gz
-        try {
-            val oldSnapshotUrl = baseDir + "snapshot.json.gz"
-            val headResult = webDavClient.head(oldSnapshotUrl, user, pass)
-            if (headResult.isSuccess) {
-                // 下载旧快照 → 上传为新文件名 → 删除旧文件
-                val tempFile = File(context.cacheDir, "snapshot_migrate_temp")
-                try {
-                    val dl = webDavClient.restore(oldSnapshotUrl, user, pass, tempFile)
-                    if (dl.isSuccess) {
-                        webDavClient.backup(baseDir + "snapshot_1.json.gz", user, pass, tempFile)
-                    }
-                } catch (_: Exception) {} finally {
-                    if (tempFile.exists()) tempFile.delete()
-                }
-                try { webDavClient.deleteFile(oldSnapshotUrl, user, pass) } catch (_: Exception) {}
-            }
-        } catch (_: Exception) {}
-        // 清除/迁移本地旧的 manifest 相关偏好
-        val edit = prefs.edit()
-        for (key in prefs.all.keys) {
-            when {
-                // 迁移 remote_known_batch_* → known_batch_*
-                key.startsWith("remote_known_batch_") -> {
-                    val deviceId = key.removePrefix("remote_known_batch_")
-                    val value = prefs.getInt(key, 0)
-                    edit.putInt("known_batch_$deviceId", value)
-                    edit.remove(key)
-                }
-                // 删除不再需要的旧键
-                key.startsWith("remote_known_seq_") ||
-                key == "my_last_seq" ||
-                key == "last_compaction_time" ||
-                key == "manifest_etag" ||
-                key == "last_remote_etag" -> edit.remove(key)
-            }
+    private suspend fun ensureSyncDirectory(baseDir: String, user: String, pass: String) {
+        val creation = webDavClient.mkdir(baseDir, user, pass)
+        if (creation.isSuccess) return
+        val error = creation.exceptionOrNull()
+        if (error is WebDavHttpException && error.code == 409) {
+            val appDir = baseDir.trimEnd('/').substringBeforeLast('/') + "/"
+            ensureCollection(appDir, user, pass)
+            ensureCollection(baseDir, user, pass)
+        } else {
+            webDavClient.listResources(baseDir, user, pass).getOrThrow()
         }
-        // 重置 last_snapshot_seq（旧值可能大于新命名快照的 seq）
-        edit.putInt("last_snapshot_seq", 0)
-        edit.putBoolean("migrated_to_v3", true)
-        edit.apply()
     }
 
-    /**
-     * 分类预算首次上线时，旧客户端可能已经推进了 known_batch_* 游标，
-     * 导致升级后跳过包含 categoryBudgets 的历史批次。重置一次游标，
-     * 由快照或批次的 LWW 合并重新建立本地状态。
-     */
+    private suspend fun ensureCollection(url: String, user: String, pass: String) {
+        if (webDavClient.mkdir(url, user, pass).isFailure) {
+            webDavClient.listResources(url, user, pass).getOrThrow()
+        }
+    }
+
+    private fun markSyncTime() {
+        prefs.edit().putLong("last_sync_time", System.currentTimeMillis()).apply()
+    }
+
+    private fun syncFailure(stage: String, error: Exception): SyncResult.Error {
+        if (error is CancellationException) throw error
+        val (reason, retryable) = when (error) {
+            is WebDavHttpException -> error.message.orEmpty() to
+                (error.code in 500..599 || error.code in listOf(404, 408, 409, 412, 423, 425, 429))
+            is SSLHandshakeException -> "HTTPS 证书或握手异常" to false
+            is IOException -> "网络或文件读取异常" to true
+            else -> "数据或同步配置异常" to false
+        }
+        return SyncResult.Error("$stage：$reason", retryable)
+    }
+
     private fun migrateCategoryBudgetSyncOnce() {
         if (prefs.getBoolean(KEY_CATEGORY_BUDGET_SYNC_V1, false)) return
-        val edit = prefs.edit()
-        for (key in prefs.all.keys) {
-            if (key.startsWith("known_batch_")) {
-                edit.putInt(key, 0)
-            }
-        }
-        edit.putInt("last_snapshot_seq", 0)
+        val edit = clearPullCursors()
         edit.putBoolean(KEY_CATEGORY_BUDGET_SYNC_V1, true)
         edit.apply()
     }
 
-    /**
-     * 新设备加入已有同步组时，将本地全部数据写入变更日志，确保被 pushChanges 推送
-     */
-    private suspend fun seedChangeLogFromLocalData() {
-        // 仅在变更日志为空时写入（避免与正常操作产生的条目重复）
-        val totalCount = syncChangeLogDao.getTotalCount()
-        if (totalCount > 0) return
-        val deviceId = getDeviceId()
-        // Records
-        val records = repository.getAllRecordsForSync()
-        for (record in records) {
-            try {
-                val jsonStr = json.encodeToString(SyncRecord.serializer(), record.toSync())
-                syncChangeLogDao.appendNext(
-                    SyncChangeLog(
-                        seq = 0, entity = "record", uuid = record.syncUuid,
-                        operation = "upsert", data = jsonStr,
-                        changedAt = record.updatedAt, deviceId = deviceId
-                    )
-                )
-            } catch (_: Exception) {}
+    private suspend fun enqueueLocalState(force: Boolean = false) = repository.withSyncTransaction {
+        if (!force && syncChangeLogDao.getTotalCount() > 0) return@withSyncTransaction
+        val deviceId = repository.deviceId
+        val entries = buildList {
+            for (record in repository.getAllRecordsForSync()) {
+                add(SyncChangeLog(
+                    seq = 0, entity = "record", uuid = record.syncUuid, operation = "upsert",
+                    data = json.encodeToString(SyncRecord.serializer(), record.toSync()),
+                    changedAt = record.updatedAt, deviceId = deviceId
+                ))
+            }
+            for (category in repository.getAllCategoriesForSync()) {
+                add(SyncChangeLog(
+                    seq = 0, entity = "category", uuid = category.syncUuid, operation = "upsert",
+                    data = json.encodeToString(SyncCategory.serializer(), category.toSync()),
+                    changedAt = category.updatedAt, deviceId = deviceId
+                ))
+            }
+            for (budget in repository.getAllBudgetsForSync()) {
+                add(SyncChangeLog(
+                    seq = 0, entity = if (budget.categorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY) "budget" else "category_budget",
+                    uuid = budget.syncUuid, operation = "upsert",
+                    data = json.encodeToString(SyncBudget.serializer(), budget.toSync()),
+                    changedAt = budget.updatedAt, deviceId = deviceId
+                ))
+            }
         }
-        // Categories
-        val categories = repository.getAllCategoriesForSync()
-        for (cat in categories) {
-            try {
-                val jsonStr = json.encodeToString(SyncCategory.serializer(), cat.toSync())
-                syncChangeLogDao.appendNext(
-                    SyncChangeLog(
-                        seq = 0, entity = "category", uuid = cat.syncUuid,
-                        operation = "upsert", data = jsonStr,
-                        changedAt = cat.updatedAt, deviceId = deviceId
-                    )
-                )
-            } catch (_: Exception) {}
-        }
-        // Budgets
-        val budgets = repository.getAllBudgetsForSync()
-        for (budget in budgets) {
-            try {
-                val jsonStr = json.encodeToString(SyncBudget.serializer(), budget.toSync())
-                syncChangeLogDao.appendNext(
-                    SyncChangeLog(
-                        seq = 0,
-                        entity = if (budget.categorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY) "budget" else "category_budget",
-                        uuid = budget.syncUuid,
-                        operation = "upsert", data = jsonStr,
-                        changedAt = budget.updatedAt, deviceId = deviceId
-                    )
-                )
-            } catch (_: Exception) {}
-        }
+        syncChangeLogDao.appendAll(entries)
     }
 
     private suspend fun pushChanges(
-        url: String, user: String, pass: String,
-        cryptoPassword: String?, username: String, dispatcher: CoroutineContext
-    ): SyncResult = withContext(dispatcher) {
-        // Clear before reading: a concurrent local change sets it again and
-        // must not be erased when this upload finishes.
-        dirty = false
-        val unsynced = try {
-            syncChangeLogDao.getUnsyncedChanges()
-        } catch (e: Exception) {
-            dirty = true
-            throw e
-        }
-        if (unsynced.isEmpty()) return@withContext SyncResult.Success
+        baseDir: String, user: String, pass: String, cryptoPassword: String?
+    ): SyncResult {
+        return try {
+            val unsynced = syncChangeLogDao.getUnsyncedChanges()
+            if (unsynced.isEmpty()) return SyncResult.Success
 
-        val baseDir = ensureSubPath(url, username)
-        val changesDir = deviceChangesUrl(baseDir, getDeviceId())
-
-        try {
+            val deviceId = repository.deviceId
+            val changesDir = deviceChangesUrl(baseDir, deviceId)
             // 确保 changes/{deviceId}/ 目录存在
-            webDavClient.mkdir(baseDir + "changes/", user, pass)
-            webDavClient.mkdir(changesDir, user, pass)
+            ensureCollection(baseDir + "changes/", user, pass)
+            ensureCollection(changesDir, user, pass)
 
-            // PROPFIND 当前目录，取最大批次号
-            val maxBatch = discoverMaxBatch(changesDir, user, pass)
-            val nextBatch = maxBatch + 1
+            val maxBatch = listBatches(changesDir, user, pass).keys.maxOrNull() ?: 0
+            val nextBatch = Math.addExact(maxBatch, 1)
             val maxSeq = unsynced.maxOf { it.seq }
 
             // 从变更日志反序列化实体
@@ -419,18 +287,18 @@ class SyncManager @Inject constructor(
             val categories = mutableListOf<SyncCategory>()
             val budgets = mutableListOf<SyncBudget>()
             val categoryBudgets = mutableListOf<SyncBudget>()
-            val batchJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
             for (entry in unsynced) {
                 when (entry.entity) {
-                    "record" -> records.add(batchJson.decodeFromString<SyncRecord>(entry.data))
-                    "category" -> categories.add(batchJson.decodeFromString<SyncCategory>(entry.data))
-                    "budget" -> budgets.add(batchJson.decodeFromString<SyncBudget>(entry.data))
-                    "category_budget" -> categoryBudgets.add(batchJson.decodeFromString<SyncBudget>(entry.data))
+                    "record" -> records.add(json.decodeFromString<SyncRecord>(entry.data))
+                    "category" -> categories.add(json.decodeFromString<SyncCategory>(entry.data))
+                    "budget" -> budgets.add(json.decodeFromString<SyncBudget>(entry.data))
+                    "category_budget" -> categoryBudgets.add(json.decodeFromString<SyncBudget>(entry.data))
+                    else -> error("未识别的同步变更类型")
                 }
             }
 
             val batch = SyncChangeBatch(
-                deviceId = getDeviceId(),
+                deviceId = deviceId,
                 batchNum = nextBatch,
                 records = records,
                 categories = categories,
@@ -438,7 +306,7 @@ class SyncManager @Inject constructor(
                 categoryBudgets = categoryBudgets
             )
 
-            val batchJsonStr = batchJson.encodeToString(SyncChangeBatch.serializer(), batch)
+            val batchJsonStr = json.encodeToString(SyncChangeBatch.serializer(), batch)
 
             // 批次加密/压缩包装
             val batchFile = if (!cryptoPassword.isNullOrBlank()) {
@@ -456,12 +324,8 @@ class SyncManager @Inject constructor(
             try {
                 tempFile.writeBytes(compressed)
                 // 上传批次文件
-                val batchUrl = batchFileUrl(baseDir, getDeviceId(), nextBatch)
-                val uploadResult = webDavClient.backup(batchUrl, user, pass, tempFile)
-                if (uploadResult.isFailure) {
-                    dirty = true
-                    return@withContext SyncResult.Error(uploadResult.exceptionOrNull()?.message ?: "Batch upload failed")
-                }
+                val batchUrl = batchFileUrl(baseDir, deviceId, nextBatch)
+                webDavClient.backup(batchUrl, user, pass, tempFile, createOnly = true).getOrThrow()
             } finally {
                 if (tempFile.exists()) tempFile.delete()
             }
@@ -469,161 +333,178 @@ class SyncManager @Inject constructor(
             // 标记已推送
             syncChangeLogDao.markSynced(maxSeq)
 
-            prefs.edit().putLong("last_sync_time", System.currentTimeMillis()).apply()
+            Log.d(TAG, "发送提交，批次=$nextBatch，日志行数=${unsynced.size}")
             SyncResult.Success
         } catch (e: Exception) {
-            dirty = true
-            SyncResult.Error(e.message ?: "Push changes failed")
+            syncFailure("推送本地变更", e)
         }
     }
 
     private suspend fun pullChanges(
-        url: String, user: String, pass: String,
-        cryptoPassword: String?, username: String, dispatcher: CoroutineContext
-    ): SyncResult = withContext(dispatcher) {
-        val baseDir = ensureSubPath(url, username)
-        val myDeviceId = getDeviceId()
+        baseDir: String, user: String, pass: String, cryptoPassword: String?
+    ): SyncResult {
+        val myDeviceId = repository.deviceId
         val pendingRecords = mutableListOf<SyncRecord>()
         val pendingCategories = mutableListOf<SyncCategory>()
         val pendingBudgets = mutableListOf<SyncBudget>()
         val pendingCategoryBudgets = mutableListOf<SyncBudget>()
-        val appliedBatches = mutableMapOf<String, Int>()
-        val resetDevices = mutableSetOf<String>()
+        val cursorUpdates = prefs.edit()
+        var firstError: SyncResult.Error? = null
+        var received = false
 
-        // 1. 先发现远程设备，后续只下载缺失批次，不在下载过程中写库
-        val remoteDevices = discoverRemoteDevices(baseDir, user, pass)
+        fun recordFailure(stage: String, error: Exception) {
+            val result = syncFailure(stage, error)
+            Log.w(TAG, result.message)
+            if (firstError == null) firstError = result
+        }
 
-        // 2. 检查是否有新快照。快照与批次统一收集，最后一次性合并
-        val snapshotSeq = discoverSnapshotSeq(baseDir, user, pass)
-        val lastSnapshotSeq = prefs.getInt("last_snapshot_seq", 0)
-        var snapshotApplied = false
-        if (snapshotSeq > lastSnapshotSeq) {
-            val snapshotUrl = baseDir + SNAPSHOT_PREFIX + snapshotSeq + SNAPSHOT_SUFFIX
-            val tempFile = File(context.cacheDir, "sync_snapshot_pull_temp")
+        val snapshotName = try {
+            val files = webDavClient.listResources(baseDir, user, pass).getOrThrow()
+            applyLatestSnapshot(files, baseDir, user, pass, cryptoPassword) {
+                pendingRecords.addAll(it.records)
+                pendingCategories.addAll(it.categories)
+                pendingBudgets.addAll(it.budgets)
+                pendingCategoryBudgets.addAll(it.categoryBudgets)
+            }
+        } catch (e: Exception) {
+            recordFailure("拉取快照", e)
+            null
+        }
+        if (snapshotName != null) {
+            received = true
+            cursorUpdates.putString("last_snapshot_file", snapshotName.href.extractName())
+            cursorUpdates.putString("last_snapshot_version", snapshotName.version)
+            for (key in prefs.all.keys) {
+                if (key.startsWith("known_batch_") || key.startsWith("known_batch_version_")) {
+                    cursorUpdates.remove(key)
+                }
+            }
+        }
+
+        val changesDir = baseDir + "changes/"
+        val deviceDirs = try {
+            webDavClient.listResources(changesDir, user, pass).getOrThrow()
+        } catch (e: Exception) {
+            if (e !is WebDavHttpException || e.code != 404 ||
+                prefs.all.keys.any { it.startsWith("known_batch_") }
+            ) recordFailure("发现远端设备", e)
+            emptyList()
+        }
+        for (dir in deviceDirs) {
+            val deviceId = dir.href.extractName()
+            if (deviceId == myDeviceId || !dir.isCollection && !DEVICE_ID.matches(deviceId)) continue
             try {
-                val downloadResult = webDavClient.restore(snapshotUrl, user, pass, tempFile)
-                if (downloadResult.isSuccess) {
-                    val rawBytes = tempFile.readBytes()
-                    val rawJson = decompress(rawBytes)
-                    val syncFileWrapper = json.decodeFromString<SyncFile>(rawJson)
-                    val snapshot: SyncSnapshot? = if (syncFileWrapper.encrypted) {
-                        if (!cryptoPassword.isNullOrBlank()) {
-                            val decrypted = cryptoManager.decrypt(syncFileWrapper.ciphertext, cryptoPassword)
-                            val snapshotJson = if (syncFileWrapper.compressed) {
-                                val compressed2 = Base64.getDecoder().decode(decrypted)
-                                decompress(compressed2)
-                            } else decrypted
-                            json.decodeFromString<SyncSnapshot>(snapshotJson)
-                        } else null
-                    } else syncFileWrapper.data
-                    if (snapshot != null) {
-                        pendingRecords.addAll(snapshot.records)
-                        pendingCategories.addAll(snapshot.categories)
-                        pendingBudgets.addAll(snapshot.budgets)
-                        pendingCategoryBudgets.addAll(snapshot.categoryBudgets)
-                        snapshotApplied = true
+                val batchDir = deviceChangesUrl(baseDir, deviceId)
+                val batches = listBatches(batchDir, user, pass)
+                val cursorKey = "known_batch_$deviceId"
+                val versionKey = "known_batch_version_$deviceId"
+                val savedBatch = if (snapshotName == null) prefs.getInt(cursorKey, 0) else 0
+                val savedVersion = if (savedBatch > 0) prefs.getString(versionKey, null) else null
+                val currentVersion = batches[savedBatch]?.version
+                val maxBatch = batches.keys.maxOrNull() ?: continue
+                var applied = when {
+                    maxBatch < savedBatch -> 0
+                    savedVersion != null && currentVersion != null && currentVersion != savedVersion -> 0
+                    savedBatch > 0 && savedVersion == null && currentVersion != null -> savedBatch - 1
+                    else -> savedBatch
+                }
+                if (applied >= maxBatch) continue
+                for (batchNum in (applied + 1)..maxBatch) {
+                    try {
+                        val url = batches[batchNum]?.let { batchDir + it.href.extractName() }
+                            ?: batchFileUrl(baseDir, deviceId, batchNum)
+                        val batch = readBatch(url, user, pass, cryptoPassword)
+                        check(batch.batchNum == batchNum && batch.deviceId == deviceId) {
+                            "批次标识与文件路径不符"
+                        }
+                        pendingRecords.addAll(batch.records)
+                        pendingCategories.addAll(batch.categories)
+                        pendingBudgets.addAll(batch.budgets)
+                        pendingCategoryBudgets.addAll(batch.categoryBudgets)
+                        received = true
+                        applied = batchNum
+                        cursorUpdates.putInt(cursorKey, applied)
+                        cursorUpdates.putString(versionKey, batches[applied]?.version)
+                    } catch (e: Exception) {
+                        recordFailure("拉取批次 ${deviceId.take(8)}/$batchNum", e)
+                        break
                     }
                 }
-            } catch (_: Exception) {
-                // 快照下载失败不阻断
-            } finally {
-                if (tempFile.exists()) tempFile.delete()
+            } catch (e: Exception) {
+                recordFailure("发现批次 ${deviceId.take(8)}", e)
             }
         }
 
-        // 3. 拉取各设备的新批次。每个批次只负责下载和解码，禁止在这里写数据库
-        for ((deviceId, maxBatch) in remoteDevices) {
-            if (deviceId == myDeviceId) continue
-
-            val storedKnownBatch = prefs.getInt("known_batch_$deviceId", 0)
-            var knownBatch = if (snapshotApplied) 0 else storedKnownBatch
-
-            // 仅在 PROPFIND 确实看到批次文件时才触发重置检测（maxBatch=0 可能是网络失败）
-            if (!snapshotApplied && maxBatch > 0 && maxBatch < knownBatch) {
-                knownBatch = 0
-                resetDevices.add(deviceId)
-            }
-
-            if (maxBatch <= knownBatch) continue
-
-            val batchJson = Json { ignoreUnknownKeys = true }
-            var appliedMaxBatch = knownBatch
-
-            for (batchNum in (knownBatch + 1)..maxBatch) {
-                val batchUrl = batchFileUrl(baseDir, deviceId, batchNum)
-                val tempFile = File(context.cacheDir, "sync_pull_batch_temp")
-                try {
-                    val downloadResult = webDavClient.restore(batchUrl, user, pass, tempFile)
-                    if (downloadResult.isFailure) break
-                    val compressed = tempFile.readBytes()
-                    val rawJson = decompress(compressed)
-                    val batchFile = batchJson.decodeFromString<BatchFile>(rawJson)
-                    val batchJsonStr = if (batchFile.encrypted) {
-                        if (cryptoPassword.isNullOrBlank()) break
-                        val decrypted = cryptoManager.decrypt(batchFile.ciphertext, cryptoPassword)
-                        val compressedInner = Base64.getDecoder().decode(decrypted)
-                        decompress(compressedInner)
-                    } else {
-                        batchFile.data ?: break
-                    }
-                    val batch = batchJson.decodeFromString<SyncChangeBatch>(batchJsonStr)
-                    pendingRecords.addAll(batch.records)
-                    pendingCategories.addAll(batch.categories)
-                    pendingBudgets.addAll(batch.budgets)
-                    pendingCategoryBudgets.addAll(batch.categoryBudgets)
-                    appliedMaxBatch = batchNum
-                } catch (e: Exception) {
-                    break
-                } finally {
-                    if (tempFile.exists()) tempFile.delete()
-                }
-            }
-
-            if (appliedMaxBatch > knownBatch) {
-                appliedBatches[deviceId] = appliedMaxBatch
+        if (received) {
+            try {
+                mergePendingChanges(pendingRecords, pendingCategories, pendingBudgets, pendingCategoryBudgets)
+                cursorUpdates.apply()
+                Log.d(TAG, "接收提交，账单变更数=${pendingRecords.size}")
+            } catch (e: Exception) {
+                return syncFailure("合并远端变更", e)
             }
         }
+        return firstError ?: SyncResult.Success
+    }
 
-        // 4. 全部远程内容收集完成后，只做一次内存 LWW 合并和一次 Room 事务写入
-        val hasRemoteState = snapshotApplied || appliedBatches.isNotEmpty()
-        if (hasRemoteState || resetDevices.isNotEmpty()) {
-            if (hasRemoteState) {
-                mergePendingChanges(
-                    pendingRecords,
-                    pendingCategories,
-                    pendingBudgets,
-                    pendingCategoryBudgets
+    private suspend fun applyLatestSnapshot(
+        files: List<WebDavResource>,
+        baseDir: String,
+        user: String,
+        pass: String,
+        cryptoPassword: String?,
+        apply: (SyncSnapshot) -> Unit
+    ): WebDavResource? {
+        val latest = files
+            .mapNotNull { file ->
+                val name = file.href.extractName()
+                if (!name.startsWith(SNAPSHOT_PREFIX) || !name.endsWith(SNAPSHOT_SUFFIX)) return@mapNotNull null
+                val seq = name.removePrefix(SNAPSHOT_PREFIX).removeSuffix(SNAPSHOT_SUFFIX).toIntOrNull()
+                seq?.takeIf { it > 0 }?.let { it to file }
+            }
+            .maxByOrNull { it.first }?.second
+            ?: files.firstOrNull { it.href.extractName() == "snapshot.json.gz" }
+            ?: return null
+        val name = latest.href.extractName()
+        if (name == prefs.getString("last_snapshot_file", null) &&
+            latest.version == prefs.getString("last_snapshot_version", null)
+        ) return null
+        val snapshot = readRemoteJson(baseDir + name, user, pass) { source ->
+            val wrapper = json.decodeFromString<SyncFile>(source)
+            if (wrapper.encrypted) {
+                val password = requireNotNull(cryptoPassword?.takeIf { it.isNotBlank() }) { "需要同步加密密码" }
+                val text = cryptoManager.decrypt(wrapper.ciphertext, password)
+                json.decodeFromString<SyncSnapshot>(
+                    if (wrapper.compressed) decompress(Base64.getDecoder().decode(text)) else text
                 )
-            }
-
-            val edit = prefs.edit()
-            if (snapshotApplied) {
-                // 快照覆盖全量历史，快照成功落库后才重置所有设备的批次游标
-                edit.putInt("last_snapshot_seq", snapshotSeq)
-                for ((deviceId, _) in remoteDevices) {
-                    if (deviceId != myDeviceId) {
-                        edit.putInt("known_batch_$deviceId", appliedBatches[deviceId] ?: 0)
-                    }
-                }
-            } else {
-                for ((deviceId, batchNum) in appliedBatches) {
-                    edit.putInt("known_batch_$deviceId", batchNum)
-                }
-                for (deviceId in resetDevices) {
-                    if (deviceId !in appliedBatches) {
-                        edit.putInt("known_batch_$deviceId", 0)
-                    }
-                }
-                if (resetDevices.isNotEmpty()) {
-                    edit.putInt("last_snapshot_seq", 0)
-                }
-            }
-            if (hasRemoteState) {
-                edit.putLong("last_sync_time", System.currentTimeMillis())
-            }
-            edit.apply()
+            } else checkNotNull(wrapper.data) { "快照内容为空" }
         }
-        SyncResult.Success
+        apply(snapshot)
+        return latest
+    }
+
+    private suspend fun readBatch(
+        url: String, user: String, pass: String, cryptoPassword: String?
+    ): SyncChangeBatch = readRemoteJson(url, user, pass) { source ->
+        val wrapper = json.decodeFromString<BatchFile>(source)
+        val data = if (wrapper.encrypted) {
+            val password = requireNotNull(cryptoPassword?.takeIf { it.isNotBlank() }) { "需要同步加密密码" }
+            val decrypted = cryptoManager.decrypt(wrapper.ciphertext, password)
+            decompress(Base64.getDecoder().decode(decrypted))
+        } else checkNotNull(wrapper.data) { "批次内容为空" }
+        json.decodeFromString<SyncChangeBatch>(data)
+    }
+
+    private suspend fun <T> readRemoteJson(
+        url: String, user: String, pass: String, decode: (String) -> T
+    ): T {
+        val tempFile = File.createTempFile("sync_pull_", ".gz", context.cacheDir)
+        try {
+            webDavClient.restore(url, user, pass, tempFile).getOrThrow()
+            return decode(decompress(tempFile.readBytes()))
+        } finally {
+            tempFile.delete()
+        }
     }
 
     /**
@@ -801,218 +682,39 @@ class SyncManager @Inject constructor(
         )
     }
 
-    private suspend fun compactCheck(
-        url: String, user: String, pass: String,
-        cryptoPassword: String?, username: String, dispatcher: CoroutineContext
-    ) {
-        val totalChanges = syncChangeLogDao.getTotalCount()
-        if (totalChanges > COMPACTION_THRESHOLD) {
-            compact(url, user, pass, cryptoPassword, username, dispatcher)
-        }
-    }
-
-    private suspend fun compact(
-        url: String, user: String, pass: String,
-        cryptoPassword: String?, username: String, dispatcher: CoroutineContext
-    ) = withContext(dispatcher) {
-        val baseDir = ensureSubPath(url, username)
-
+    suspend fun resetSync(): SyncResult = runSync {
+        val config = readConfig() ?: return@runSync SyncResult.Error("请先配置 WebDAV 和同步身份")
         try {
-            // 1. 构建并上传全量快照（seq 递增）
-            val records = repository.getAllRecordsForSync().map { it.toSync() }
-            val categories = repository.getAllCategoriesForSync().map { it.toSync() }
-            val allBudgets = repository.getAllBudgetsForSync()
-            val budgets = allBudgets
-                .filter { it.categorySyncUuid == Budget.ALL_EXPENSES_CATEGORY_KEY }
-                .map { it.toSync() }
-            val categoryBudgets = allBudgets
-                .filter { it.categorySyncUuid != Budget.ALL_EXPENSES_CATEGORY_KEY }
-                .map { it.toSync() }
-
-            val newSeq = (prefs.getInt("last_snapshot_seq", 0)) + 1
-            val snapshot = SyncSnapshot(
-                deviceId = getDeviceId(),
-                syncTimestamp = System.currentTimeMillis(),
-                records = records,
-                categories = categories,
-                budgets = budgets,
-                categoryBudgets = categoryBudgets
-            )
-            uploadSnapshot(snapshot, cryptoPassword, baseDir, user, pass, newSeq)
-
-            // 2. 只删除自己的批次文件（不影响其他设备）
-            val myDir = deviceChangesUrl(baseDir, getDeviceId())
-            val batchFiles = webDavClient.listFiles(myDir, user, pass).getOrNull()
-            if (batchFiles != null) {
-                for (path in batchFiles) {
-                    val name = path.extractName()
-                    if (name.endsWith(".json.gz")) {
-                        try { webDavClient.deleteFile(myDir + name, user, pass) } catch (_: Exception) {}
-                    }
-                }
-            }
-
-            // 3. 清理本地变更日志 + 更新快照序号
-            syncChangeLogDao.deleteAll()
-            prefs.edit().putInt("last_snapshot_seq", newSeq).apply()
+            enqueueLocalState(force = true)
+            clearPullCursors().apply()
+            sync(config)
         } catch (e: Exception) {
-            // 压缩失败不应阻断正常同步
+            syncFailure("重新同步", e)
         }
     }
 
-    /**
-     * 重置同步：清除本设备在远程的批次文件，从本机全量重新上传。
-     * 不影响其他设备的数据（快照基线和其他设备的批次文件均保留）。
-     * 用于修复本设备同步异常状态，或在新设备上初始化同步组。
-     */
-    suspend fun resetSync(
-        url: String, user: String, pass: String,
-        cryptoPassword: String?, username: String,
-        dispatcher: CoroutineContext = Dispatchers.IO
-    ): SyncResult = withContext(dispatcher) {
-        try {
-            _isSyncing.value = true
-            mutex.withLock {
-                val baseDir = ensureSubPath(url, username)
-
-                // 1. 删除旧格式残留文件（v1/v2 遗留，不影响其他设备）
-                try { webDavClient.deleteFile(baseDir + "manifest.json", user, pass) } catch (_: Exception) {}
-                try { webDavClient.deleteFile(baseDir + syncFile, user, pass) } catch (_: Exception) {}
-                // 注意：不删除快照文件（snapshot_*.json.gz），它们属于所有设备共享的基线
-
-                // 2. 只删除自己的批次文件（不影响其他设备）
-                val myDir = deviceChangesUrl(baseDir, getDeviceId())
-                try {
-                    val batchFiles = webDavClient.listFiles(myDir, user, pass).getOrNull()
-                    if (batchFiles != null) {
-                        for (path in batchFiles) {
-                            val name = path.extractName()
-                            if (name.endsWith(".json.gz")) {
-                                try { webDavClient.deleteFile(myDir + name, user, pass) } catch (_: Exception) {}
-                            }
-                        }
-                    }
-                } catch (_: Exception) {}
-
-                // 3. 清空本地变更日志
-                syncChangeLogDao.deleteAll()
-
-                // 4. 清除所有同步状态
-                val edit = prefs.edit()
-                for (key in prefs.all.keys) {
-                    if (key.startsWith("known_batch_") || key.startsWith("remote_known_") ||
-                        key == "last_snapshot_seq" || key == "my_last_seq" ||
-                        key == "last_compaction_time" || key == "manifest_etag" ||
-                        key == "last_remote_etag"
-                    ) {
-                        edit.remove(key)
-                    }
-                }
-                edit.apply()
-                dirty = false
-
-                // 5. 种子全量本地数据 → pushChanges 自动推送
-                seedChangeLogFromLocalData()
-                val pushResult = pushChanges(url, user, pass, cryptoPassword, username, dispatcher)
-                if (pushResult is SyncResult.Error) return@withLock pushResult
-
-                prefs.edit().putLong("last_sync_time", System.currentTimeMillis()).apply()
-                SyncResult.Success
-            }
-        } catch (e: Exception) {
-            SyncResult.Error(e.message ?: "Reset sync failed")
-        } finally {
-            _isSyncing.value = false
+    private fun clearPullCursors() = prefs.edit().also { edit ->
+        for (key in prefs.all.keys) {
+            if (key.startsWith("known_batch_") || key.startsWith("last_snapshot_")) edit.remove(key)
         }
     }
 
-    // ---- PROPFIND 辅助方法 ----
+    private fun String.extractName(): String = trim('/').substringAfterLast('/')
 
-    /** 从 PROPFIND href 提取最后一段文件名/目录名，兼容带/不带尾随 / */
-    private fun String.extractName(): String = this.trim('/').substringAfterLast('/')
-
-    /** 构建设备批次目录的绝对 URL */
     private fun deviceChangesUrl(baseDir: String, deviceId: String) =
         baseDir + "changes/" + deviceId + "/"
 
-    /** 构建批次文件的绝对 URL */
     private fun batchFileUrl(baseDir: String, deviceId: String, batchNum: Int) =
-        deviceChangesUrl(baseDir, deviceId) + String.format("%06d", batchNum) + ".json.gz"
+        deviceChangesUrl(baseDir, deviceId) + String.format(Locale.ROOT, "%06d", batchNum) + ".json.gz"
 
-    /** PROPFIND changes/ 目录，返回 Map<deviceId, maxBatchNum> */
-    private suspend fun discoverRemoteDevices(baseDir: String, user: String, pass: String): Map<String, Int> {
-        val result = mutableMapOf<String, Int>()
-        val changesBase = baseDir + "changes/"
-        val deviceDirs = webDavClient.listFiles(changesBase, user, pass).getOrNull() ?: return result
-        for (dirPath in deviceDirs) {
-            val deviceId = dirPath.extractName()
-            if (deviceId.isBlank() || deviceId == "changes") continue
-            val maxBatch = discoverMaxBatch(deviceChangesUrl(baseDir, deviceId), user, pass)
-            result[deviceId] = maxBatch
-        }
-        return result
-    }
-
-    /** PROPFIND 根目录，匹配 snapshot_{seq}.json.gz，返回最大 seq */
-    private suspend fun discoverSnapshotSeq(baseDir: String, user: String, pass: String): Int {
-        val files = webDavClient.listFiles(baseDir, user, pass).getOrNull() ?: return 0
-        var maxSeq = 0
-        for (path in files) {
-            val name = path.extractName()
-            if (name.startsWith(SNAPSHOT_PREFIX) && name.endsWith(SNAPSHOT_SUFFIX)) {
-                val seqStr = name.removePrefix(SNAPSHOT_PREFIX).removeSuffix(SNAPSHOT_SUFFIX)
-                val seq = seqStr.toIntOrNull() ?: continue
-                if (seq > maxSeq) maxSeq = seq
-            }
-        }
-        return maxSeq
-    }
-
-    /** PROPFIND 指定目录，返回最大批次号（从文件名 000xxx.json.gz 提取） */
-    private suspend fun discoverMaxBatch(dirUrl: String, user: String, pass: String): Int {
-        val files = webDavClient.listFiles(dirUrl, user, pass).getOrNull() ?: return 0
-        var maxBatch = 0
-        for (path in files) {
-            val name = path.extractName()
-            if (name.endsWith(".json.gz")) {
-                val numStr = name.removeSuffix(".json.gz")
-                val num = numStr.toIntOrNull() ?: continue
-                if (num > maxBatch) maxBatch = num
-            }
-        }
-        return maxBatch
-    }
-
-    // ---- 文件上传/下载 ----
-
-    private suspend fun uploadSnapshot(
-        snapshot: SyncSnapshot, cryptoPassword: String?,
-        baseDir: String, user: String, pass: String,
-        seq: Int = 1
-    ): Boolean {
-        val tempFile = File(context.cacheDir, "snapshot_upload_temp")
-        try {
-            val syncFileWrapper = if (!cryptoPassword.isNullOrBlank()) {
-                val snapshotJson = json.encodeToString(SyncSnapshot.serializer(), snapshot)
-                val compressed = compress(snapshotJson)
-                val compressedBase64 = Base64.getEncoder().encodeToString(compressed)
-                val ciphertext = cryptoManager.encrypt(compressedBase64, cryptoPassword)
-                SyncFile(encrypted = true, compressed = true, ciphertext = ciphertext)
-            } else {
-                SyncFile(data = snapshot)
-            }
-            val outputJson = json.encodeToString(SyncFile.serializer(), syncFileWrapper)
-            val compressed = compress(outputJson)
-            tempFile.writeBytes(compressed)
-            val snapshotUrl = baseDir + SNAPSHOT_PREFIX + seq + SNAPSHOT_SUFFIX
-            val result = webDavClient.backup(snapshotUrl, user, pass, tempFile)
-            return result.isSuccess
-        } catch (_: Exception) {
-            return false
-        } finally {
-            if (tempFile.exists()) tempFile.delete()
-        }
-    }
+    private suspend fun listBatches(dirUrl: String, user: String, pass: String): Map<Int, WebDavResource> =
+        webDavClient.listResources(dirUrl, user, pass).getOrThrow()
+            .mapNotNull { resource ->
+                val name = resource.href.extractName()
+                if (!name.endsWith(".json.gz")) return@mapNotNull null
+                val number = Uri.decode(name.removeSuffix(".json.gz")).toIntOrNull()
+                number?.takeIf { it > 0 }?.let { it to resource }
+            }.toMap()
 
     /**
      * Gzip 压缩
@@ -1030,13 +732,16 @@ class SyncManager @Inject constructor(
      * Gzip 解压
      */
     private fun decompress(bytes: ByteArray): String {
+        if (bytes.size < 2 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) {
+            return bytes.toString(Charsets.UTF_8)
+        }
         return GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader().use { it.readText() }
     }
 
     companion object {
         private const val MAX_BACKUPS = 5
-        private const val COMPACTION_THRESHOLD = 200
-        private const val KEY_SYNC_DIRTY = "sync_dirty"
+        private const val TAG = "LedgerSync"
+        private val DEVICE_ID = Regex("[0-9a-fA-F-]{36}")
         private const val KEY_CATEGORY_BUDGET_SYNC_V1 = "category_budget_sync_v1"
         private const val SNAPSHOT_PREFIX = "snapshot_"
         private const val SNAPSHOT_SUFFIX = ".json.gz"

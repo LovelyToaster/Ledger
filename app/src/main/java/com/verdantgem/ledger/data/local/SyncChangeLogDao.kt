@@ -1,6 +1,7 @@
 package com.verdantgem.ledger.data.local
 
 import androidx.room.*
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SyncChangeLogDao {
@@ -40,6 +41,12 @@ interface SyncChangeLogDao {
 
     @Query("SELECT COUNT(*) FROM sync_change_log WHERE synced = 0")
     suspend fun getUnsyncedCount(): Int
+
+    @Query("SELECT MAX(seq) FROM sync_change_log WHERE synced = 0")
+    fun observeLatestUnsyncedSeq(): Flow<Int?>
+
+    @Query("SELECT MAX(seq) FROM sync_change_log WHERE synced = 0")
+    suspend fun getLatestUnsyncedSeq(): Int?
 
     @Query("DELETE FROM sync_change_log WHERE synced = 1 AND seq <= :upToSeq")
     suspend fun deleteSyncedUpTo(upToSeq: Int)

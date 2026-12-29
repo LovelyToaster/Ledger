@@ -1,6 +1,7 @@
 package com.verdantgem.ledger.data.remote
 
 import android.net.Uri
+import android.util.Xml
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -8,25 +9,37 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.xmlpull.v1.XmlPullParser
 import java.io.File
+import java.io.IOException
+import java.io.Reader
 import java.util.concurrent.TimeUnit
-import java.util.regex.Pattern
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal class WebDavHttpException(val code: Int, message: String) : IOException("$message ($code)")
+
+internal data class WebDavResource(
+    val href: String, val etag: String?, val lastModified: String?, val isCollection: Boolean
+) {
+    val version: String? get() = etag ?: lastModified
+}
+
 @Singleton
-class WebDavClient @Inject constructor() {
-    private val client = OkHttpClient.Builder()
+class WebDavClient internal constructor(private val client: OkHttpClient) {
+    @Inject constructor() : this(OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
-        .build()
+        .build())
 
     suspend fun backup(
         url: String,
         user: String,
         pass: String,
-        file: File
+        file: File,
+        createOnly: Boolean = false
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val credential = Credentials.basic(user, pass)
@@ -34,10 +47,11 @@ class WebDavClient @Inject constructor() {
                 .url(url)
                 .put(file.asRequestBody("application/octet-stream".toMediaTypeOrNull()))
                 .header("Authorization", credential)
+                .apply { if (createOnly) header("If-None-Match", "*") }
                 .build()
 
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw Exception("Upload failed: ${response.code}")
+                if (!response.isSuccessful) throw WebDavHttpException(response.code, "上传失败")
             }
         }
     }
@@ -56,7 +70,7 @@ class WebDavClient @Inject constructor() {
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful && response.code != 405) {
-                    throw Exception("MKCOL failed: ${response.code}")
+                    throw WebDavHttpException(response.code, "创建目录失败")
                 }
             }
         }
@@ -105,7 +119,7 @@ class WebDavClient @Inject constructor() {
                 .build()
 
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw Exception("Download failed: ${response.code}")
+                if (!response.isSuccessful) throw WebDavHttpException(response.code, "下载失败")
                 response.body?.byteStream()?.use { input ->
                     targetFile.outputStream().use { output ->
                         input.copyTo(output)
@@ -120,29 +134,36 @@ class WebDavClient @Inject constructor() {
         baseUrl: String,
         user: String,
         pass: String
-    ): Result<List<String>> = withContext(Dispatchers.IO) {
+    ): Result<List<String>> = listResources(baseUrl, user, pass).map { files ->
+        files.map { it.href }
+    }
+
+    internal suspend fun listResources(
+        baseUrl: String,
+        user: String,
+        pass: String
+    ): Result<List<WebDavResource>> = withContext(Dispatchers.IO) {
         runCatching {
             val credential = Credentials.basic(user, pass)
             val request = Request.Builder()
                 .url(baseUrl)
-                .method("PROPFIND", null)
+                .method("PROPFIND", PROPERTIES.toRequestBody("application/xml; charset=utf-8".toMediaTypeOrNull()))
                 .header("Authorization", credential)
                 .header("Depth", "1")
                 .build()
 
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful && response.code != 207) {
-                    throw Exception("List files failed: ${response.code}")
+                if (!response.isSuccessful) throw WebDavHttpException(response.code, "列出目录失败")
+                val body = response.body ?: throw IOException("目录响应为空")
+                val directory = response.request.url.pathSegments.dropLastWhile { it.isEmpty() }
+                parseMultiStatus(body.charStream()).mapNotNull { resource ->
+                    val href = response.request.url.resolve(resource.href)
+                        ?: throw IOException("目录响应包含无效路径")
+                    val segments = href.pathSegments.dropLastWhile { it.isEmpty() }
+                    resource.copy(href = href.encodedPath).takeIf {
+                        segments.size == directory.size + 1 && segments.dropLast(1) == directory
+                    }
                 }
-                val body = response.body?.string() ?: throw Exception("Empty response")
-
-                val hrefPattern = Pattern.compile("<D:href>([^<]+)</D:href>")
-                val matcher = hrefPattern.matcher(body)
-                val files = mutableListOf<String>()
-                while (matcher.find()) {
-                    matcher.group(1)?.let { files.add(it) }
-                }
-                files
             }
         }
     }
@@ -219,4 +240,92 @@ class WebDavClient @Inject constructor() {
             }
         }
     }
+
+    private companion object {
+        const val PROPERTIES =
+            """<propfind xmlns="DAV:"><prop><getetag/><getlastmodified/><resourcetype/></prop></propfind>"""
+    }
+}
+
+private const val DAV = "DAV:"
+
+internal fun parseMultiStatus(reader: Reader): List<WebDavResource> {
+    val parser = Xml.newPullParser()
+    parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+    parser.setInput(reader)
+    parser.nextTag()
+    parser.require(XmlPullParser.START_TAG, DAV, "multistatus")
+    val resources = buildList {
+        parser.readChildren { name ->
+            if (name == "response") add(parser.readResource()) else parser.skipElement()
+        }
+    }
+    while (parser.next() == XmlPullParser.TEXT && parser.isWhitespace) {
+        // 允许服务器在根元素后追加空白。
+    }
+    if (resources.isEmpty() || parser.eventType != XmlPullParser.END_DOCUMENT) {
+        throw IOException("目录响应缺少有效的 DAV 结果")
+    }
+    return resources
+}
+
+private fun XmlPullParser.readResource(): WebDavResource {
+    var href: String? = null
+    var status: Int? = null
+    var etag: String? = null
+    var modified: String? = null
+    var collection = false
+    readChildren { name ->
+        when (name) {
+            "href" -> href = nextText().trim().takeIf { it.isNotEmpty() }
+            "status" -> status = readStatus()
+            "propstat" -> {
+                var propertyStatus: Int? = null
+                var propertyTag: String? = null
+                var propertyModified: String? = null
+                var propertyCollection = false
+                readChildren { propertyElement ->
+                    when (propertyElement) {
+                        "status" -> propertyStatus = readStatus()
+                        "prop" -> readChildren { property ->
+                            when (property) {
+                                "getetag" -> propertyTag = nextText().trim().takeIf { it.isNotEmpty() }
+                                "getlastmodified" -> propertyModified = nextText().trim().takeIf { it.isNotEmpty() }
+                                "resourcetype" -> readChildren {
+                                    if (it == "collection") propertyCollection = true
+                                    skipElement()
+                                }
+                                else -> skipElement()
+                            }
+                        }
+                        else -> skipElement()
+                    }
+                }
+                if (propertyStatus?.let { it in 200..299 } == true) {
+                    etag = propertyTag ?: etag
+                    modified = propertyModified ?: modified
+                    collection = collection || propertyCollection
+                }
+            }
+            else -> skipElement()
+        }
+    }
+    status?.let { if (it !in 200..299) throw WebDavHttpException(it, "目录中的资源不可读取") }
+    val path = href ?: throw IOException("目录响应缺少资源路径")
+    return WebDavResource(path, etag, modified, collection || path.endsWith('/'))
+}
+
+private fun XmlPullParser.readStatus(): Int =
+    nextText().trim().split(' ', limit = 3).getOrNull(1)?.toIntOrNull()
+        ?: throw IOException("目录响应包含无效状态")
+
+private inline fun XmlPullParser.readChildren(read: (String?) -> Unit) {
+    while (nextTag() == XmlPullParser.START_TAG) read(name.takeIf { namespace == DAV })
+}
+
+private fun XmlPullParser.skipElement() {
+    val startDepth = depth
+    do {
+        if (next() == XmlPullParser.END_DOCUMENT) throw IOException("目录响应意外结束")
+    } while (eventType != XmlPullParser.END_TAG || depth != startDepth)
 }

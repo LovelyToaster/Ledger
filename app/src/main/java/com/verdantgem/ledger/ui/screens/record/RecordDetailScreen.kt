@@ -1,5 +1,6 @@
 package com.verdantgem.ledger.ui.screens.record
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -41,6 +43,8 @@ import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 import com.verdantgem.ledger.ui.theme.tabularNumbers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -96,36 +100,40 @@ class RecordDetailViewModel @Inject constructor(
     fun showAmountEditDialog() { _showAmountEditDialog.value = true }
     fun dismissAmountEditDialog() { _showAmountEditDialog.value = false }
 
-    fun updateBillDate(newDate: Long) {
-        viewModelScope.launch {
-            repository.updateRecordBillDate(currentRecordId, newDate)
-            _record.value = repository.getRecordById(currentRecordId)
-            _showDatePicker.value = false
-        }
+    private val editFailures = Channel<Unit>(Channel.CONFLATED)
+    val editFailure = editFailures.receiveAsFlow()
+
+    fun updateBillDate(newDate: Long) = saveEdit(_showDatePicker) { id ->
+        repository.updateRecordBillDate(id, newDate)
     }
 
-    fun updateNote(newNote: String) {
-        viewModelScope.launch {
-            repository.updateRecordNote(currentRecordId, newNote)
-            _record.value = repository.getRecordById(currentRecordId)
-            _showNoteEditDialog.value = false
-        }
+    fun updateNote(newNote: String) = saveEdit(_showNoteEditDialog) { id ->
+        repository.updateRecordNote(id, newNote)
     }
 
     fun updateCategory(categoryName: String) {
-        viewModelScope.launch {
-            val cat = allCategories.value.find { it.name == categoryName } ?: return@launch
-            repository.updateRecordCategory(currentRecordId, cat.id, cat.name)
-            _record.value = repository.getRecordById(currentRecordId)
-            _showCategoryPicker.value = false
+        val category = allCategories.value.find { it.name == categoryName } ?: return
+        saveEdit(_showCategoryPicker) { id ->
+            repository.updateRecordCategory(id, category.id, category.name)
         }
     }
 
-    fun updateAmount(newAmount: Double) {
+    fun updateAmount(newAmount: Double) = saveEdit(_showAmountEditDialog) { id ->
+        repository.updateRecordAmount(id, newAmount)
+    }
+
+    private fun saveEdit(dialog: MutableStateFlow<Boolean>, update: suspend (Long) -> Unit) {
+        val id = currentRecordId
         viewModelScope.launch {
-            repository.updateRecordAmount(currentRecordId, newAmount)
-            _record.value = repository.getRecordById(currentRecordId)
-            _showAmountEditDialog.value = false
+            try {
+                update(id)
+                _record.value = repository.getRecordById(id)
+                dialog.value = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                editFailures.trySend(Unit)
+            }
         }
     }
 }
@@ -142,6 +150,12 @@ fun RecordDetailScreen(
     val showNoteEditDialog by viewModel.showNoteEditDialog.collectAsState()
     val showCategoryPicker by viewModel.showCategoryPicker.collectAsState()
     val showAmountEditDialog by viewModel.showAmountEditDialog.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(viewModel, context) {
+        viewModel.editFailure.collect {
+            Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(recordId) {
         viewModel.loadRecord(recordId)

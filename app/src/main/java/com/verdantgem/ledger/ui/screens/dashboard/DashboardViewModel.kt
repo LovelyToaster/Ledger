@@ -13,8 +13,10 @@ import com.verdantgem.ledger.data.model.Record
 import com.verdantgem.ledger.data.remote.LocationDelegate
 import com.verdantgem.ledger.data.remote.LocationProvider
 import com.verdantgem.ledger.data.remote.SyncManager
+import com.verdantgem.ledger.data.remote.SyncResult
 import com.verdantgem.ledger.data.repository.LedgerRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
@@ -96,9 +98,10 @@ class DashboardViewModel @Inject constructor(
 
     val isSyncing: StateFlow<Boolean> = syncManager.isSyncing
 
-    fun triggerSync() {
+    fun triggerSync(onError: (String) -> Unit) {
         viewModelScope.launch {
-            syncManager.syncIfConfigured(ignoreAutoSync = true)
+            val result = syncManager.syncIfConfigured(ignoreAutoSync = true)
+            if (result is SyncResult.Error) onError(result.message)
         }
     }
 
@@ -304,10 +307,16 @@ class DashboardViewModel @Inject constructor(
         _selectedIds.value = emptySet()
     }
 
-    fun deleteSelected() {
+    fun deleteSelected(onError: () -> Unit) {
         viewModelScope.launch {
-            repository.deleteRecordsByIds(_selectedIds.value)
-            exitSelectionMode()
+            try {
+                repository.deleteRecordsByIds(_selectedIds.value)
+                exitSelectionMode()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onError()
+            }
         }
     }
 

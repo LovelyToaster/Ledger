@@ -15,7 +15,7 @@
   - Jetpack Compose BOM `2026.02.00` / Navigation Compose `2.7.7` / `navigationevent-compose` `1.0.2`
   - Miuix `0.9.5-rc05`：`miuix-ui-android`、`miuix-icons-symbol-android`、`miuix-blur-android`、`miuix-material-android`、`miuix-glass-android`、`miuix-preference-android`
   - Hilt `2.60.1` / Room `2.7.0-beta01`（当前数据库版本 `version = 15`）/ Paging `3.3.5`
-  - OkHttp `4.12.0` / Apache POI `5.2.5` / 高德定位 `com.amap.api:location:6.5.1`
+  - OkHttp `4.12.0` / WorkManager `2.11.2` / Apache POI `5.2.5` / 高德定位 `com.amap.api:location:6.5.1`
 
 ### 常用命令
 
@@ -125,15 +125,16 @@
   - 传输层统一 Gzip 压缩（含魔数检测兼容旧版未压缩数据）。
   - 启用 `CryptoManager`（AES-256-GCM + PBKDF2-HMAC-SHA256 100,000 轮，格式 `Base64(Salt[16B] + IV[12B] + CipherText)`）时，先内层 Gzip 再加密（标记 `z = true`），避免密文熵过高导致外层 Gzip 失效。
 - **多用户隔离**：路径为 `{URL}/简记账/{syncUsername}/`（`Uri.encode` 编码中文和特殊字符）。
-- **压缩与清理**：
-  - 批次总数超过 `COMPACTION_THRESHOLD`（`200`）时，构建全量基线快照 `snapshot_{seq}.json.gz` 并清理旧批次。
-  - 删除操作写为软删除（`deleted = 1`），UI 层过滤 `WHERE deleted = 0`，超过 7 天后由 `purgeDeletedRecords` 物理清理。
+- **发送与接收边界**：
+  - 账单新增、编辑、导入与软删除在同一个 Room 事务内提交业务行和变更日志。设备目录成功列出后按最大编号追加批次，PUT 使用 `If-None-Match: *`，上传成功后才标记本批日志。
+  - WebDAV 目录按 `DAV:` 命名空间解析。下载并合并可用的连续批次，落库后推进游标。目录或批次失败会报告同步阶段，保留失败位置供下一轮重试。
+  - 保留旧快照读取，暂停自动快照清理。「重置同步」重新读取快照与批次，并追加发布本机数据，保留远端批次和待发送日志。
+  - 删除操作写为软删除（`deleted = 1`），界面过滤 `WHERE deleted = 0`。
 - **触发机制**：
-  - 应用启动（`LedgerApplication.onCreate` 且开启 `autoSync`）；
-  - 数据变更后由 `DataChangeNotifier` 驱动 `SyncManager` 5 秒 debounce 自动同步；
-  - 切回前台（`ProcessLifecycleOwner.onStart` 且后台超过 30 秒）；
-  - 退入后台（`ProcessLifecycleOwner.onStop` 且 `dirty == true` 同步，开启 `autoBackup` 时上传 `.db.gz` 备份并保留最近 5 份）；
-  - 总览页或设置页手动触发（通过 `SyncManager.isSyncing` 暴露状态）。
+  - 开启自动同步时，进程每次进入前台触发一次同步。停留在前台时可通过总览或设置手动拉取。
+  - 账单提交后、Room 待发送日志更新、应用启动和退后台时检查发送队列。一次性 WorkManager 任务在联网后发送，临时失败按指数退避重试。
+  - 退后台时按独立的自动备份开关上传 `.db.gz` 并保留最近 5 份。
+  - 总览和设置仍可手动发起同步，手动及自动同步共用串行入口，设置页显示最近的后台发送错误。
 
 | 文件 | 职责 |
 |---|---|
@@ -142,9 +143,9 @@
 | `data/remote/SyncSnapshot.kt` | 全量快照基线模型与 Entity ↔ Sync 转换 |
 | `data/remote/SyncChangeBatch.kt` | 增量批次数据结构与加解密/压缩包装 |
 | `data/remote/RecordMergePolicy.kt` | 记录合并时间平局策略判定 |
-| `data/remote/SyncManager.kt` | 发现、拉取、合并、推送、定期压缩、备份与 `resetSync` 编排 |
+| `data/remote/SyncManager.kt` | 串行编排目录发现、快照及增量拉取、合并、推送、备份与重置同步 |
 | `data/local/SyncChangeLog.kt` / `SyncChangeLogDao.kt` | 本地变更日志表与查询/标记接口 |
-| `data/DataChangeNotifier.kt` | 基于 `SharedFlow` 的本地数据变更事件总线 |
+| `data/remote/SyncUploadWorker.kt` | 基于 Room 待发送日志调度 WorkManager 任务，联网发送并处理重试 |
 
 ### 6.2 高德定位服务（`LocationProvider`）
 
@@ -169,5 +170,5 @@
 - **预算多页卡片**：`DashboardScreen` 使用 `BudgetCardPager` + `CategoryBudgetCard` 展示总预算与分类预算进度，点击跳转 `BudgetEditScreen` 管理。
 - **记账与分类管理工作流**：`AddRecordScreen` 与快速记账弹窗共用 `ExpandableCategoryGrid` / `CategoryGridTile`；高级记账工作台直接展示已选分类胶囊、可点击具体账单时间胶囊与等宽金额，数字键盘保留底部 `.` / `0` 旁留空位及 `WindowInsets.ime` 绝对值相减零跳动模型。分类编辑体系（`CategoryEditScreen` / `CategoryEditDetailScreen` / `TagListScreen`）采用 `background` 画布 + `SmallTitle` + `Card` + `ArrowPreference` + 顶栏 `OverlayIconDropdownMenu`（收纳重置入口）。
 - **统计与环比**：`StatisticsViewModel` 支持 `StatsMode.RECENT`（本周逐日）、`MONTH`（当月逐日）、`YEAR`（当年逐月），并通过纯函数 `shiftStatsDate` 归一周期首日后加减防止月末漂移；`StatisticsScreen` 通过 `LedgerMiuixTabRowWithContour` 切换周期与两处联动收支、通过 `StatisticsPeriodStepper`（`< 年月 >` 胶囊步进器）快速切换周期并支持点击中间日期唤起 `LedgerMiuixMonthPickerDialog` / `LedgerMiuixYearPickerDialog`（基于 `LedgerMiuixDialog` + 原生 `NumberPicker` 滚轮与快捷返回本月/今年）、通过 `DetailModeChip` 切换大类/二级明细（二级前缀为 `父类别-子类别`），并以 `Card` 分组承载汇总指标与可点击的 `CategoryRankingList`（通过 `prevPeriodDistribution` / `activeComparisonMap` 计算上周期环比）；`SimpleBarChart` 支持点击柱体气泡提示与分类下钻（`CategoryRecordsScreen`）。
-- **`.xls` 导入**：`XlsImporter` 使用 Apache POI `HSSFWorkbook` 解析表头并按「子分类精确 → 一级分类精确 → 同收支类型兜底 → 任意分类」匹配，批量写入完成后单次触发 `DataChangeNotifier`；`app/build.gradle.kts` 中的 `pickFirsts += "/META-INF/services/**"` 保障 R8 后 POI ServiceLoader 正常加载。
+- **`.xls` 导入**：`XlsImporter` 使用 Apache POI `HSSFWorkbook` 解析表头并按「子分类精确 → 一级分类精确 → 同收支类型兜底 → 任意分类」匹配。整份文件的账单与变更日志共同提交，提交后安排待发送任务。`app/build.gradle.kts` 中的 `pickFirsts += "/META-INF/services/**"` 保障 R8 后 POI ServiceLoader 正常加载。
 - **默认类别**：`DefaultCategories.kt` 在数据库分类为空时初始化 10 个支出父分类（出行交通、购物消费、健康医疗、居家生活、其他、食品餐饮、送礼人情、文化教育、休闲娱乐、快递）与 1 个收入父分类（收入）及其预设子分类与 `prompts`。

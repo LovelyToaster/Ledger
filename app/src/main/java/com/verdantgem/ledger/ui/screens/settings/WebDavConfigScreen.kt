@@ -196,6 +196,13 @@ fun WebDavConfigScreen(
                                 },
                             )
                         }
+                        vm.backgroundSyncError?.let {
+                            Text(
+                                "上次后台发送失败 · $it",
+                                style = MiuixTheme.textStyles.body2,
+                                color = LedgerUiTheme.colorScheme.error,
+                            )
+                        }
                     }
                     if (vm.syncStatus == SyncStatus.SYNCING) {
                         CircularProgressIndicator(modifier = Modifier.size(24.dp))
@@ -274,9 +281,7 @@ fun WebDavConfigScreen(
             title = { Text("重置同步") },
             text = {
                 Text(
-                    "将清除本设备在远程的批次文件，并从本机重新上传全部数据。\n\n" +
-                        "其他设备的数据不受影响，下次同步时将拉取本设备的新批次。\n\n" +
-                        "此操作不可撤销，确定继续？",
+                    "将重新读取远程数据，并把本机数据重新加入发送队列。已有远程批次和待发送记录会保留。",
                 )
             },
             confirmText = "确定重置",
@@ -286,7 +291,6 @@ fun WebDavConfigScreen(
             },
             dismissText = "取消",
             onDismissClick = { showRebuildDialog = false },
-            confirmDestructive = true,
         )
     }
 }

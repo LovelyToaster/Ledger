@@ -244,7 +244,11 @@ fun DashboardScreen(
                             }
                         },
                         actions = {
-                            IconButton(onClick = { viewModel.deleteSelected() }) {
+                            IconButton(onClick = {
+                                viewModel.deleteSelected {
+                                    Toast.makeText(context, "删除失败，请重试", Toast.LENGTH_SHORT).show()
+                                }
+                            }) {
                                 Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete), contentDescription = "删除", tint = LedgerUiTheme.colorScheme.error)
                             }
                         }
@@ -297,7 +301,11 @@ fun DashboardScreen(
                         scrollBehavior = topAppBarScrollBehavior,
                         isContentScrolled = isListScrolled,
                         actions = {
-                            IconButton(onClick = { viewModel.triggerSync() }) {
+                            IconButton(onClick = {
+                                viewModel.triggerSync { message ->
+                                    Toast.makeText(context, "同步失败 · $message", Toast.LENGTH_SHORT).show()
+                                }
+                            }) {
                                 if (isSyncing) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(20.dp),

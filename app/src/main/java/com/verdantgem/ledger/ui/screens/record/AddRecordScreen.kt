@@ -77,6 +77,7 @@ import com.verdantgem.ledger.ui.components.miuix.LedgerMiuixTopAppBar as TopAppB
 import com.verdantgem.ledger.ui.theme.HyperOs4Tokens
 import com.verdantgem.ledger.ui.theme.LedgerUiTheme
 import com.verdantgem.ledger.ui.theme.tabularNumbers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -209,19 +210,21 @@ fun AddRecordScreen(
         isSaving = true
         scope.launch {
             try {
-                val success = viewModel.saveRecord(
-                    amount = amt,
-                    note = note,
-                    categoryName = selectedSub,
-                    isIncome = isIncome,
-                    billDate = billDate,
-                )
+                val success = try {
+                    viewModel.saveRecord(amt, note, selectedSub, isIncome, billDate)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
                 if (success) {
                     val trimmedNote = note.trim()
                     if (trimmedNote.length >= 2 && selectedSub.isNotEmpty()) {
                         viewModel.recordUserChoice(trimmedNote, selectedSub)
                     }
                     onBack()
+                } else {
+                    Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
                 }
             } finally {
                 isSaving = false

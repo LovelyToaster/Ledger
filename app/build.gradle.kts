@@ -112,6 +112,7 @@ dependencies {
 
     // Process Lifecycle
     implementation(libs.lifecycle.process)
+    implementation(libs.work.runtime)
 
     // Amap Location
     implementation(libs.amap.location)

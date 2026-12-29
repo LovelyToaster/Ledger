@@ -17,9 +17,9 @@ import com.verdantgem.ledger.data.model.BrandMapping
 import com.verdantgem.ledger.data.model.Budget
 import com.verdantgem.ledger.data.model.Category
 import com.verdantgem.ledger.data.model.Record
-import com.verdantgem.ledger.data.DataChangeNotifier
 import com.verdantgem.ledger.data.remote.AddressResult
 import com.verdantgem.ledger.data.remote.SyncRecord
+import com.verdantgem.ledger.data.remote.SyncUploadScheduler
 import com.verdantgem.ledger.data.remote.toSync
 import com.verdantgem.ledger.domain.parser.SmartParser
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -39,13 +39,13 @@ class LedgerRepository @Inject constructor(
     private val categoryDao: CategoryDao,
     private val budgetDao: BudgetDao,
     private val brandMappingDao: BrandMappingDao,
-    private val changeNotifier: DataChangeNotifier,
     private val syncChangeLogDao: SyncChangeLogDao,
+    private val uploadScheduler: SyncUploadScheduler,
     @ApplicationContext private val context: Context
 ) {
     private val databaseRepairMutex = Mutex()
     private val prefs = context.getSharedPreferences("ledger_settings", Context.MODE_PRIVATE)
-    private val deviceId: String by lazy {
+    internal val deviceId: String by lazy {
         var id = prefs.getString("device_id", null)
         if (id == null) {
             id = UUID.randomUUID().toString()
@@ -77,20 +77,11 @@ class LedgerRepository @Inject constructor(
         )
     }
 
-    private suspend fun logRecordChange(record: com.verdantgem.ledger.data.model.Record, operation: String, strict: Boolean = false) {
-        try {
-            val syncRecord = record.toSync()
-            val jsonStr = syncJson.encodeToString(
-                com.verdantgem.ledger.data.remote.SyncRecord.serializer(),
-                syncRecord
-            )
-            syncChangeLogDao.appendNext(
-                buildLogEntry("record", record.syncUuid, operation, jsonStr, record.updatedAt)
-            )
-        } catch (e: Exception) {
-            if (strict) throw e
-            // 日志写入失败不阻断业务操作
-        }
+    private suspend fun logRecordChange(record: Record, operation: String) {
+        val json = syncJson.encodeToString(SyncRecord.serializer(), record.toSync())
+        syncChangeLogDao.appendNext(
+            buildLogEntry("record", record.syncUuid, operation, json, record.updatedAt)
+        )
     }
 
     private suspend fun logCategoryChange(category: com.verdantgem.ledger.data.model.Category, operation: String) {
@@ -178,14 +169,14 @@ class LedgerRepository @Inject constructor(
 
     suspend fun deleteRecordsByIds(ids: Set<Long>) {
         val now = System.currentTimeMillis()
-        ids.forEach { id ->
-            val entity = recordDao.getRecordById(id)
-            if (entity != null) {
-                logRecordChange(entity.copy(deleted = true, updatedAt = now), "delete")
+        database.withTransaction {
+            ids.forEach { id ->
+                val record = recordDao.getRecordById(id) ?: return@forEach
+                recordDao.softDeleteRecord(id, now)
+                logRecordChange(record.copy(deleted = true, updatedAt = now), "delete")
             }
-            recordDao.softDeleteRecord(id, now)
         }
-        changeNotifier.notifyChange()
+        uploadScheduler.schedulePending()
     }
 
     suspend fun quickRecord(input: String, categoryName: String? = null, isIncome: Boolean = false, addressResult: AddressResult? = null, billDate: Long = System.currentTimeMillis()): Boolean {
@@ -205,7 +196,7 @@ class LedgerRepository @Inject constructor(
             ?: compatibleCategories.firstOrNull { it.parentName == null }
             ?: compatibleCategories.firstOrNull()
             ?: return false
-        val id = recordDao.insertRecord(Record(
+        insertRecord(Record(
             amount = amount,
             note = note,
             categoryId = cat.id,
@@ -215,31 +206,23 @@ class LedgerRepository @Inject constructor(
             latitude = addressResult?.latitude,
             longitude = addressResult?.longitude
         ))
-        val fullRecord = recordDao.getRecordById(id)
-        if (fullRecord != null) {
-            logRecordChange(fullRecord, "upsert")
-        }
-        changeNotifier.notifyChange()
         return true
     }
 
     suspend fun insertRecord(record: Record): Long {
+        val id = database.withTransaction { insertRecordAndLog(record) }
+        uploadScheduler.schedulePending()
+        return id
+    }
+
+    private suspend fun insertRecordAndLog(record: Record): Long {
         val id = recordDao.insertRecord(record)
-        val fullRecord = recordDao.getRecordById(id)
-        if (fullRecord != null) {
-            logRecordChange(fullRecord, "upsert")
-        }
-        changeNotifier.notifyChange()
+        logRecordChange(record.copy(id = id), "upsert")
         return id
     }
 
     suspend fun softDeleteRecord(record: Record) {
-        val entity = recordDao.getRecordById(record.id)
-        if (entity != null) {
-            logRecordChange(entity.copy(deleted = true, updatedAt = System.currentTimeMillis()), "delete")
-        }
-        recordDao.softDeleteRecord(record.id)
-        changeNotifier.notifyChange()
+        deleteRecordsByIds(setOf(record.id))
     }
 
     suspend fun addCategory(category: Category) {
@@ -251,7 +234,6 @@ class LedgerRepository @Inject constructor(
         if (inserted != null && existed == null) {
             logCategoryChange(inserted, "upsert")
         }
-        changeNotifier.notifyChange()
     }
 
     suspend fun softDeleteCategory(category: Category) {
@@ -270,7 +252,6 @@ class LedgerRepository @Inject constructor(
             }
         }
         categoryDao.softDeleteCategory(category.id, now)
-        changeNotifier.notifyChange()
     }
 
     suspend fun updateCategory(category: Category) {
@@ -279,7 +260,6 @@ class LedgerRepository @Inject constructor(
         if (fullCat != null) {
             logCategoryChange(fullCat, "upsert")
         }
-        changeNotifier.notifyChange()
     }
 
     val budgetsFlow: Flow<List<Budget>> = budgetDao.getBudgetsFlow()
@@ -294,39 +274,27 @@ class LedgerRepository @Inject constructor(
         recordDao.getMonthlyIncomeFlow(start, end)
 
     suspend fun updateRecordBillDate(id: Long, billDate: Long) {
-        recordDao.updateBillDate(id, billDate)
-        val fullRecord = recordDao.getRecordById(id)
-        if (fullRecord != null) {
-            logRecordChange(fullRecord, "upsert")
-        }
-        changeNotifier.notifyChange()
+        updateRecordAndLog(id) { recordDao.updateBillDate(id, billDate) }
     }
 
     suspend fun updateRecordNote(id: Long, note: String) {
-        recordDao.updateRecordNote(id, note)
-        val fullRecord = recordDao.getRecordById(id)
-        if (fullRecord != null) {
-            logRecordChange(fullRecord, "upsert")
-        }
-        changeNotifier.notifyChange()
+        updateRecordAndLog(id) { recordDao.updateRecordNote(id, note) }
     }
 
     suspend fun updateRecordCategory(id: Long, categoryId: Long, categoryName: String) {
-        recordDao.updateRecordCategory(id, categoryId, categoryName)
-        val fullRecord = recordDao.getRecordById(id)
-        if (fullRecord != null) {
-            logRecordChange(fullRecord, "upsert")
-        }
-        changeNotifier.notifyChange()
+        updateRecordAndLog(id) { recordDao.updateRecordCategory(id, categoryId, categoryName) }
     }
 
     suspend fun updateRecordAmount(id: Long, amount: Double) {
-        recordDao.updateRecordAmount(id, amount)
-        val fullRecord = recordDao.getRecordById(id)
-        if (fullRecord != null) {
-            logRecordChange(fullRecord, "upsert")
+        updateRecordAndLog(id) { recordDao.updateRecordAmount(id, amount) }
+    }
+
+    private suspend fun updateRecordAndLog(id: Long, update: suspend () -> Unit) {
+        database.withTransaction {
+            update()
+            recordDao.getRecordById(id)?.let { logRecordChange(it, "upsert") }
         }
-        changeNotifier.notifyChange()
+        uploadScheduler.schedulePending()
     }
 
     suspend fun saveOverallBudget(amount: Double) {
@@ -358,7 +326,6 @@ class LedgerRepository @Inject constructor(
         )
         budgetDao.upsertBudget(budget)
         logBudgetChange(budget, "upsert")
-        changeNotifier.notifyChange()
     }
 
     /** 兼容旧调用方，默认保存总预算。 */
@@ -369,7 +336,6 @@ class LedgerRepository @Inject constructor(
         val deletedBudget = current.copy(deleted = true, updatedAt = System.currentTimeMillis())
         logBudgetChange(deletedBudget, "delete")
         budgetDao.softDeleteBudget(current.id, deletedBudget.updatedAt)
-        changeNotifier.notifyChange()
     }
 
     /** 兼容旧调用方，清除总预算。 */
@@ -380,28 +346,20 @@ class LedgerRepository @Inject constructor(
     suspend fun getAllCategoriesList(): List<Category> = categoryDao.getAllCategoriesList()
 
     /**
-     * 批量导入 Record，每条使用独立 id（自增），最后触发一次同步通知
-     * @param onProgress 每 50 条回调一次进度，参数为当前已插入条数
+     * 一次导入中的账单和同步日志共同提交，失败后可以重试整份文件。
+     * @param onProgress 每 50 条回报一次已处理条数
      */
     suspend fun insertRecords(records: List<Record>, onProgress: (Int) -> Unit = {}): Int {
-        var count = 0
-        val total = records.size
-        val logEntries = mutableListOf<SyncChangeLog>()
-        for (record in records) {
-            val id = recordDao.insertRecord(record)
-            val fullRecord = record.copy(id = id)
-            val jsonStr = syncJson.encodeToString(SyncRecord.serializer(), fullRecord.toSync())
-            logEntries.add(buildLogEntry("record", fullRecord.syncUuid, "upsert", jsonStr, fullRecord.updatedAt))
-            count++
-            if (count % 50 == 0 || count == total) {
-                onProgress(count)
+        if (records.isEmpty()) return 0
+        database.withTransaction {
+            records.forEachIndexed { index, record ->
+                insertRecordAndLog(record)
+                val count = index + 1
+                if (count % 50 == 0 || count == records.size) onProgress(count)
             }
         }
-        if (logEntries.isNotEmpty()) {
-            try { syncChangeLogDao.appendAll(logEntries) } catch (_: Exception) {}
-        }
-        if (count > 0) changeNotifier.notifyChange()
-        return count
+        uploadScheduler.schedulePending()
+        return records.size
     }
 
     /**
@@ -433,7 +391,7 @@ class LedgerRepository @Inject constructor(
                 val now = maxOf(System.currentTimeMillis(), duplicateRecords.maxOf { it.updatedAt })
                 // 先写变更日志，再软删除，确保自动同步能传播修复结果。
                 duplicateRecords.forEach { record ->
-                    logRecordChange(record.copy(deleted = true, updatedAt = now), "delete", strict = true)
+                    logRecordChange(record.copy(deleted = true, updatedAt = now), "delete")
                 }
                 // 分批执行，避免重复记录很多时超过 SQLite 的绑定参数上限。
                 duplicateRecords
@@ -446,7 +404,6 @@ class LedgerRepository @Inject constructor(
                     remainingDuplicateCount = after.duplicateRecordCount
                 )
             }
-            if (result.deletedDuplicateCount > 0) changeNotifier.notifyChange()
             result
         }
     }
@@ -578,7 +535,6 @@ class LedgerRepository @Inject constructor(
      */
     suspend fun deleteBrandMapping(id: Long) {
         brandMappingDao.deleteById(id)
-        changeNotifier.notifyChange()
     }
 
     /**
@@ -593,7 +549,6 @@ class LedgerRepository @Inject constructor(
                 source = "user",
                 confirmCount = 3
             ))
-            changeNotifier.notifyChange()
         }
     }
 
@@ -610,7 +565,6 @@ class LedgerRepository @Inject constructor(
         categoryDao.insertCategories(DefaultCategories.getAll())
         brandMappingDao.deleteAll()
         seedBrandMappings()
-        changeNotifier.notifyChange()
     }
 
     suspend fun getAllRecordsForSync(): List<Record> = recordDao.getAllRecordsForSync()
@@ -659,7 +613,6 @@ class LedgerRepository @Inject constructor(
                 logBudgetChange(budget, "upsert")
             }
         }
-        changeNotifier.notifyChange()
         return repairs.size
     }
 

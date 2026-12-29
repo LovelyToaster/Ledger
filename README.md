@@ -46,6 +46,8 @@
 3. 配置「同步身份」（用户名用于隔离多用户子目录，可选填加密密码以启用 AES-256-GCM 加密）。
 4. 按需开启「自动同步」与「自动备份（SQLite 数据库）」。
 
+开启自动同步后，应用每次进入前台时触发一次同步。停留在前台时，可以通过总览或设置手动拉取。记账后退到后台，待发送账单会由 Android 安排在联网时上传，临时失败会自动重试。
+
 ## 技术栈与架构概览
 
 | 领域 | 选型与版本 | 用途说明 |
@@ -55,12 +57,13 @@
 | 架构与注入 | MVVM（`StateFlow` + Repository）+ Hilt `2.60.1` | 单向数据流与全局依赖注入 |
 | 本地持久化 | Room `2.7.0-beta01`（DB v15）+ Paging 3 (`3.3.5`) | 离线数据存储、软删除与账单分页加载 |
 | 网络与序列化 | OkHttp `4.12.0` + Kotlinx Serialization `1.7.3` | WebDAV 协议通信与同步批次/快照序列化 |
+| 后台发送 | WorkManager `2.11.2` | 调度联网发送任务及网络故障重试 |
 | 导入与定位 | Apache POI `5.2.5` + 高德定位 SDK `6.5.1` | `.xls` 账单解析与一次性定位获取 |
 
 ### 架构设计要点
 
 - **UI 适配隔离层**：页面不直接散落依赖上游实验性 Miuix API，而是优先通过 `app/src/main/java/com/verdantgem/ledger/ui/components/miuix/LedgerMiuixComponents.kt` 中的统一封装与官方 `miuix-glass` / `miuix-preference` 组件、主题（`ui/theme/Theme.kt`）接入，便于追踪 Miuix 版本演进。
-- **离线优先与无锁远程合并**：本地写入先落 Room 并记录 `sync_change_log`，同步时每台设备仅向自己的 `changes/{deviceId}/` 目录写入不可变批次文件，避免跨设备覆盖与分布式锁复杂度。
+- **离线优先与无锁远程合并**：账单和 `sync_change_log` 在同一个 Room 事务中提交。每台设备仅向自己的 `changes/{deviceId}/` 目录追加不可变批次。接收端落库后更新游标，失败的批次会留给后续同步。已有快照仍可读取，自动快照清理处于暂停状态。
 - **主要目录结构**：
   - `app/src/main/java/com/verdantgem/ledger/data/`：Room 实体/DAO/数据库、WebDAV 同步与加密、高德定位、`XlsImporter` 与仓库层
   - `app/src/main/java/com/verdantgem/ledger/domain/`：自然语言解析器（`SmartParser`）与品牌匹配引擎（`BrandMatcher`）
